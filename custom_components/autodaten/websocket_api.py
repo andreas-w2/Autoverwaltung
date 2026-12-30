@@ -145,6 +145,7 @@ async def websocket_vehicle_delete(
         probatio.Required("type"): "autodaten/records_list",
         probatio.Optional("vehicle_id"): probatio.Any(None, int),
         probatio.Optional("category"): probatio.Any(None, str),
+        probatio.Optional("include_archived"): bool,
     }
 )
 @async_response
@@ -154,7 +155,10 @@ async def websocket_records_list(
     store: AutoDatenStore = hass.data[DOMAIN]
     try:
         result = await hass.async_add_executor_job(
-            store.list_records, msg.get("vehicle_id"), msg.get("category")
+            store.list_records,
+            msg.get("vehicle_id"),
+            msg.get("category"),
+            msg.get("include_archived", False),
         )
         connection.send_result(msg["id"], result)
     except Exception as err:
@@ -191,6 +195,7 @@ async def websocket_record_create(
         probatio.Required("type"): "autodaten/export_csv",
         probatio.Optional("vehicle_id"): probatio.Any(None, int),
         probatio.Optional("category"): probatio.Any(None, str),
+        probatio.Optional("include_archived"): bool,
     }
 )
 @async_response
@@ -200,7 +205,10 @@ async def websocket_export_csv(
     store: AutoDatenStore = hass.data[DOMAIN]
     try:
         content = await hass.async_add_executor_job(
-            store.export_csv, msg.get("vehicle_id"), msg.get("category")
+            store.export_csv,
+            msg.get("vehicle_id"),
+            msg.get("category"),
+            msg.get("include_archived", False),
         )
         connection.send_result(
             msg["id"],

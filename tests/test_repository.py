@@ -17,7 +17,7 @@ class RepositoryStructureTest(unittest.TestCase):
         manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(hacs["name"], "Autodaten")
         self.assertEqual(manifest["domain"], "autodaten")
-        self.assertEqual(manifest["version"], "1.2.0")
+        self.assertEqual(manifest["version"], "1.3.0")
         self.assertTrue(manifest["codeowners"])
         self.assertTrue(
             {"frontend", "http", "websocket_api"}.issubset(manifest["dependencies"])
@@ -51,6 +51,10 @@ class RepositoryStructureTest(unittest.TestCase):
             self.assertIn("fullWidthGridOptions", card)
             self.assertIn("show_archived", card)
         self.assertIn("formatCurrency(this._hass, record.amount)", records)
+        self.assertIn("include_archived", common)
+        self.assertIn("include_archived", records)
+        websocket = (INTEGRATION / "websocket_api.py").read_text(encoding="utf-8")
+        self.assertIn("include_archived", websocket)
 
     def test_zip_contains_installable_integration(self) -> None:
         with ZipFile(ROOT / "dist" / "autodaten.zip") as archive:

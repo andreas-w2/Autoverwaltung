@@ -232,6 +232,7 @@ export async function loadRecords(hass, filters = {}) {
     type: "autodaten/records_list",
     vehicle_id: filters.vehicle_id || null,
     category: filters.category || null,
+    include_archived: filters.include_archived === true,
   });
 }
 

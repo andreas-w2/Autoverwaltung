@@ -23,7 +23,7 @@ class AutoDatenVorgangecard extends HTMLElement {
     super();
     this._vehicles = [];
     this._records = [];
-    this._filters = { vehicle_id: "", category: "" };
+    this._filters = { vehicle_id: "", category: "", include_archived: false };
     this._showArchived = false;
     this._status = { message: "", error: false };
     this._onUpdated = this._onUpdated.bind(this);
@@ -203,6 +203,7 @@ class AutoDatenVorgangecard extends HTMLElement {
     this.querySelector("#autodaten-export")?.addEventListener("click", () => this._export());
     this.querySelector("#autodaten-show-archived")?.addEventListener("change", (event) => {
       this._showArchived = event.target.checked;
+      this._filters.include_archived = this._showArchived;
       this._ensureVisibleFilter();
       this._load();
     });
@@ -286,6 +287,7 @@ class AutoDatenVorgangecard extends HTMLElement {
         type: "autodaten/export_csv",
         vehicle_id: this._filters.vehicle_id || null,
         category: this._filters.category || null,
+        include_archived: this._showArchived,
       });
       downloadCsv(result.filename, result.content, result.content_type);
       this._showStatus(t(this._hass, "export_started"));
