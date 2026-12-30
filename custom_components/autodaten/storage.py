@@ -35,7 +35,7 @@ VEHICLE_DATE_FIELDS = ("purchase_date", "sale_date")
 VEHICLE_NUMBER_FIELDS = ("purchase_km", "sale_km")
 VEHICLE_INTEGER_FIELDS = ("model_year",)
 RECORD_TEXT_FIELDS = ("dealer", "description", "notes")
-RECORD_NUMBER_FIELDS = ("odometer", "amount")
+RECORD_NUMBER_FIELDS = ("odometer", "amount", "liters")
 
 
 class AutoDatenStore:
@@ -93,6 +93,7 @@ class AutoDatenStore:
                     dealer TEXT,
                     description TEXT,
                     amount REAL,
+                    liters REAL,
                     notes TEXT,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
@@ -103,9 +104,15 @@ class AutoDatenStore:
                     ON records(category);
                 CREATE INDEX IF NOT EXISTS idx_autodaten_records_date
                     ON records(date);
-                PRAGMA user_version = 1;
+                PRAGMA user_version = 2;
                 """
             )
+            columns = {
+                row["name"]
+                for row in connection.execute("PRAGMA table_info(records)")
+            }
+            if "liters" not in columns:
+                connection.execute("ALTER TABLE records ADD COLUMN liters REAL")
 
     @staticmethod
     def _now() -> str:
@@ -243,11 +250,19 @@ class AutoDatenStore:
                 "dealer",
                 "description",
                 "amount",
+                "liters",
                 "notes",
                 "created_at",
                 "updated_at",
             )
         }
+        item["liter_price"] = (
+            item["amount"] / item["liters"]
+            if item["amount"] is not None
+            and item["liters"] is not None
+            and item["liters"] > 0
+            else None
+        )
         item["vehicle_label"] = self._vehicle_label(row)
         item["vehicle_archived"] = (
             bool(row["vehicle_archived"]) if row["vehicle_id"] is not None else False
@@ -403,8 +418,8 @@ class AutoDatenStore:
                 """
                 INSERT INTO records (
                     vehicle_id, date, odometer, category, dealer,
-                    description, amount, notes, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    description, amount, liters, notes, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     values["vehicle_id"],
@@ -414,6 +429,7 @@ class AutoDatenStore:
                     values["dealer"],
                     values["description"],
                     values["amount"],
+                    values["liters"],
                     values["notes"],
                     now,
                     now,
@@ -440,6 +456,8 @@ class AutoDatenStore:
                 "Händler",
                 "Vorgang",
                 "Betrag (EUR)",
+                "Liter",
+                "Literpreis (EUR)",
                 "Zusatzinfo",
             ]
         )
@@ -453,6 +471,8 @@ class AutoDatenStore:
                     record["dealer"],
                     record["description"],
                     record["amount"],
+                    record["liters"],
+                    record["liter_price"],
                     record["notes"],
                 ]
             )

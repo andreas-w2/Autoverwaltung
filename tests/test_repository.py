@@ -17,7 +17,7 @@ class RepositoryStructureTest(unittest.TestCase):
         manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(hacs["name"], "Autodaten")
         self.assertEqual(manifest["domain"], "autodaten")
-        self.assertEqual(manifest["version"], "1.4.0")
+        self.assertEqual(manifest["version"], "1.5.0")
         self.assertTrue(manifest["codeowners"])
         self.assertTrue(
             {"frontend", "http", "websocket_api"}.issubset(manifest["dependencies"])
@@ -56,6 +56,16 @@ class RepositoryStructureTest(unittest.TestCase):
         self.assertIn("include_archived", records)
         websocket = (INTEGRATION / "websocket_api.py").read_text(encoding="utf-8")
         self.assertIn("include_archived", websocket)
+
+    def test_liters_field_is_integrated(self) -> None:
+        storage = (INTEGRATION / "storage.py").read_text(encoding="utf-8")
+        websocket = (INTEGRATION / "websocket_api.py").read_text(encoding="utf-8")
+        card = (INTEGRATION / "www" / "autodaten-vorgangecard.js").read_text(encoding="utf-8")
+        self.assertIn("liters", storage)
+        self.assertIn("liter_price", storage)
+        self.assertIn("liters", websocket)
+        self.assertIn("liters", card)
+        self.assertIn("liter_price", card)
 
     def test_statistics_card_is_registered(self) -> None:
         init = (INTEGRATION / "__init__.py").read_text(encoding="utf-8")
