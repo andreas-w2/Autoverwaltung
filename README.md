@@ -16,7 +16,8 @@ Autodaten ist eine HomeAssistant-Integration zur Verwaltung mehrerer Kraftfahrze
 - Alle Fachfelder sind optional
 - Beträge werden als Euro-Währung angezeigt
 - Archivierte Fahrzeuge und ihre Vorgänge werden nur nach ausdrücklich aktiviertem Schalter angezeigt
-- Beide Cards unterstützen die volle Dashboard-Breite
+- Beide Cards und die Statistik-Card unterstützen die volle Dashboard-Breite
+- Statistik-Card mit Fahrzeug-, Datums-, Kategorie- und Archivfilter sowie Säulen-, Linien- und Tortendiagramm
 - Automatisch geladene Lovelace-Cards ohne separates `www`-Verzeichnis
 
 ## Installation über HACS / Marketplace
@@ -45,7 +46,7 @@ Die SQLite-Datenbank wird als `<config>/.storage/autodaten.sqlite3` angelegt. Ei
 
 ## Lovelace-Cards verwenden
 
-Die Integration lädt beide Cards automatisch als JavaScript-Module. Zum Verwenden müssen sie nur noch dem Dashboard hinzugefügt werden, zum Beispiel per YAML:
+Die Integration lädt alle Cards automatisch als JavaScript-Module. Zum Verwenden müssen sie nur noch dem Dashboard hinzugefügt werden, zum Beispiel per YAML:
 
 ```yaml
 type: custom:autodaten-fahrzeuge-card
@@ -55,7 +56,11 @@ type: custom:autodaten-fahrzeuge-card
 type: custom:autodaten-vorgangecard
 ```
 
-Die Karte **Fahrzeuge** dient der Verwaltung und Auswahl der Fahrzeuge. Die Karte **Vorgänge** enthält das Erfassungsformular, die Filter, die Eintragsliste und den CSV-Download.
+```yaml
+type: custom:autodaten-statistik-card
+```
+
+Die Karte **Fahrzeuge** dient der Verwaltung und Auswahl der Fahrzeuge. Die Karte **Vorgänge** enthält das Erfassungsformular, die Filter, die Eintragsliste und den CSV-Download. Die Karte **Statistiken** filtert nach Fahrzeug, Zeitraum von/bis, Kategorie und Archivstatus. Säulen- und Tortendiagramm zeigen Betragssummen nach Kategorie, das Liniendiagramm Betragssummen nach Datum; alle Werte werden in EUR angezeigt.
 
 ## Daten und Löschverhalten
 

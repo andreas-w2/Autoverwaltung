@@ -23,6 +23,7 @@ SCRIPT_URLS = tuple(
     for filename in (
         "autodaten-fahrzeuge-card.js",
         "autodaten-vorgangecard.js",
+        "autodaten-statistik-card.js",
     )
 )
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
