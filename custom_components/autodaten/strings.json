@@ -1,8 +1,0 @@
-{
-  "title": "Autodaten",
-  "config": {
-    "abort": {
-      "single_instance_allowed": "Autodaten ist auf dieser HomeAssistant-Instanz bereits konfiguriert."
-    }
-  }
-}
