@@ -1,0 +1,148 @@
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+
+
+STORAGE_PATH = (
+    Path(__file__).parents[1]
+    / "custom_components"
+    / "autodaten"
+    / "storage.py"
+)
+SPEC = importlib.util.spec_from_file_location("autodaten_storage", STORAGE_PATH)
+STORAGE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(STORAGE)
+
+
+class AutoDatenStoreTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_directory = tempfile.TemporaryDirectory()
+        self.database_path = Path(self.temp_directory.name) / "autodaten.sqlite3"
+        self.store = STORAGE.AutoDatenStore(self.database_path)
+
+    def tearDown(self) -> None:
+        self.temp_directory.cleanup()
+
+    def test_vehicle_crud_and_optional_fields(self) -> None:
+        empty = self.store.create_vehicle({})
+        self.assertIsNone(empty["license_plate"])
+        self.assertFalse(empty["archived"])
+
+        vehicle = self.store.create_vehicle(
+            {
+                "purchase_date": "2024-01-02",
+                "purchase_km": 1000,
+                "license_plate": "TEST-123",
+                "manufacturer": "Beispiel",
+                "model": "Kombi",
+                "model_year": 2020,
+            }
+        )
+        self.assertEqual(vehicle["purchase_km"], 1000)
+        self.assertEqual(vehicle["model_year"], 2020)
+
+        updated = self.store.update_vehicle(
+            vehicle["id"], {"holder": "Max Mustermann", "sale_km": 2500.5}
+        )
+        self.assertEqual(updated["holder"], "Max Mustermann")
+        self.assertEqual(updated["manufacturer"], "Beispiel")
+        self.assertEqual(updated["sale_km"], 2500.5)
+        self.assertEqual(len(self.store.list_vehicles()), 2)
+
+    def test_records_filters_and_csv(self) -> None:
+        first = self.store.create_vehicle({"license_plate": "ERST-1"})
+        second = self.store.create_vehicle({"license_plate": "ZWEIT-2"})
+        self.store.create_record(
+            {
+                "vehicle_id": first["id"],
+                "date": "2025-01-03",
+                "odometer": 1234.5,
+                "category": "Wartung",
+                "dealer": "Werkstatt",
+                "description": "Ölwechsel",
+                "amount": 99.90,
+                "notes": "inkl. Filter",
+            }
+        )
+        self.store.create_record(
+            {
+                "vehicle_id": second["id"],
+                "date": "2025-02-04",
+                "category": "Tanken",
+                "description": "Super",
+            }
+        )
+        self.store.create_record({"description": "Ohne Fahrzeug"})
+
+        self.assertEqual(len(self.store.list_records()), 3)
+        self.assertEqual(
+            len(self.store.list_records(vehicle_id=first["id"])), 1
+        )
+        self.assertEqual(
+            len(self.store.list_records(category="Tanken")), 1
+        )
+        self.assertEqual(
+            len(
+                self.store.list_records(
+                    vehicle_id=first["id"], category="Wartung"
+                )
+            ),
+            1,
+        )
+        self.assertEqual(self.store.list_records(category="Steuer"), [])
+
+        csv_content = self.store.export_csv(vehicle_id=first["id"])
+        self.assertTrue(csv_content.startswith("\ufeff"))
+        self.assertIn("Fahrzeug,Datum,KM-Stand,Kategorie,Händler,Vorgang,Betrag,Zusatzinfo", csv_content)
+        self.assertIn("ERST-1", csv_content)
+        self.assertIn("Ölwechsel", csv_content)
+        self.assertNotIn("ZWEIT-2", csv_content)
+        self.assertNotIn("Ohne Fahrzeug", csv_content)
+
+    def test_delete_requires_confirmation_and_archives(self) -> None:
+        vehicle = self.store.create_vehicle({"license_plate": "TEST-123"})
+        with self.assertRaises(ValueError):
+            self.store.delete_vehicle(vehicle["id"], confirm=False)
+
+        self.store.create_record(
+            {"vehicle_id": vehicle["id"], "category": "Wartung"}
+        )
+        result = self.store.delete_vehicle(vehicle["id"], confirm=True)
+        self.assertEqual(result["action"], "archived")
+        archived = next(
+            item for item in self.store.list_vehicles() if item["id"] == vehicle["id"]
+        )
+        self.assertTrue(archived["archived"])
+        self.assertEqual(len(self.store.list_records()), 1)
+
+        empty = self.store.create_vehicle({})
+        result = self.store.delete_vehicle(empty["id"], confirm=True)
+        self.assertEqual(result["action"], "deleted")
+        self.assertNotIn(
+            empty["id"], [item["id"] for item in self.store.list_vehicles()]
+        )
+
+    def test_validation_and_persistence(self) -> None:
+        vehicle = self.store.create_vehicle({"license_plate": "TEST-123"})
+        with self.assertRaises(ValueError):
+            self.store.create_vehicle({"purchase_date": "02.01.2024"})
+        with self.assertRaises(ValueError):
+            self.store.create_record({"category": "Unbekannt"})
+        with self.assertRaises(ValueError):
+            self.store.create_record({"odometer": "nicht eine Zahl"})
+        with self.assertRaises(LookupError):
+            self.store.create_record({"vehicle_id": 9999})
+
+        self.store.create_record(
+            {"vehicle_id": vehicle["id"], "date": "2025-01-03"}
+        )
+        reopened = STORAGE.AutoDatenStore(self.database_path)
+        self.assertEqual(len(reopened.list_vehicles()), 1)
+        self.assertEqual(len(reopened.list_records()), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
