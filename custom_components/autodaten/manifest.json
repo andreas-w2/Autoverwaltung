@@ -1,0 +1,14 @@
+{
+  "domain": "autodaten",
+  "name": "Autodaten",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/andreas-w2/Autoverwaltung",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/andreas-w2/Autoverwaltung/issues",
+  "version": "1.0.0"
+}

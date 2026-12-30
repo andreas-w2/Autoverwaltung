@@ -1,0 +1,266 @@
+export const categories = [
+  "Kauf",
+  "Verkauf",
+  "Wartung",
+  "Tanken",
+  "Versicherung",
+  "Steuer",
+  "Reparatur",
+  "TÜV",
+  "Zubehör",
+  "Sonstiges",
+];
+
+const categoryKeys = {
+  Kauf: "purchase",
+  Verkauf: "sale",
+  Wartung: "maintenance",
+  Tanken: "refueling",
+  Versicherung: "insurance",
+  Steuer: "tax",
+  Reparatur: "repair",
+  TÜV: "tuv",
+  Zubehör: "accessories",
+  Sonstiges: "other",
+};
+
+const translations = {
+  de: {
+    vehicles_title: "Fahrzeuge",
+    records_title: "Vorgänge",
+    new_vehicle: "Neues Fahrzeug",
+    select_vehicle: "Fahrzeug auswählen",
+    no_vehicle: "Kein Fahrzeug",
+    all_vehicles: "Alle Fahrzeuge",
+    all_categories: "Alle Kategorien",
+    save: "Speichern",
+    delete: "Löschen",
+    add_record: "Eintrag speichern",
+    export_csv: "CSV exportieren",
+    filter_vehicle: "Fahrzeug filtern",
+    filter_category: "Kategorie filtern",
+    purchase_date: "Kaufdatum",
+    sale_date: "Verkaufdatum",
+    purchase_km: "KM-Stand bei Kauf",
+    sale_km: "KM-Stand bei Verkauf",
+    license_plate: "Kennzeichen",
+    holder: "Halter",
+    manufacturer: "Hersteller",
+    model: "Modell",
+    model_year: "Baujahr",
+    fin: "FIN",
+    fuel: "Kraftstoff",
+    archived: "Archiviert",
+    date: "Datum",
+    odometer: "KM-Stand",
+    category: "Kategorie",
+    no_category: "Keine Kategorie",
+    dealer: "Händler",
+    description: "Vorgang",
+    amount: "Betrag",
+    notes: "Zusatzinfo",
+    vehicle: "Fahrzeug",
+    records: "Vorgänge",
+    no_vehicles: "Keine Fahrzeuge vorhanden.",
+    no_records: "Keine Einträge vorhanden.",
+    loading: "Lade …",
+    saved: "Gespeichert.",
+    deleted: "Fahrzeug gelöscht.",
+    archived_vehicle: "Fahrzeug archiviert.",
+    export_started: "CSV-Download wurde gestartet.",
+    confirm_delete: "Fahrzeug wirklich löschen?",
+    confirm_delete_with_records: "Das Fahrzeug hat Vorgänge und wird archiviert. Fortfahren?",
+    error: "Fehler",
+    category_purchase: "Kauf",
+    category_sale: "Verkauf",
+    category_maintenance: "Wartung",
+    category_refueling: "Tanken",
+    category_insurance: "Versicherung",
+    category_tax: "Steuer",
+    category_repair: "Reparatur",
+    category_tuv: "TÜV",
+    category_accessories: "Zubehör",
+    category_other: "Sonstiges",
+  },
+  en: {
+    vehicles_title: "Vehicles",
+    records_title: "Transactions",
+    new_vehicle: "New vehicle",
+    select_vehicle: "Select vehicle",
+    no_vehicle: "No vehicle",
+    all_vehicles: "All vehicles",
+    all_categories: "All categories",
+    save: "Save",
+    delete: "Delete",
+    add_record: "Save entry",
+    export_csv: "Export CSV",
+    filter_vehicle: "Filter by vehicle",
+    filter_category: "Filter by category",
+    purchase_date: "Purchase date",
+    sale_date: "Sale date",
+    purchase_km: "Odometer at purchase",
+    sale_km: "Odometer at sale",
+    license_plate: "License plate",
+    holder: "Owner",
+    manufacturer: "Manufacturer",
+    model: "Model",
+    model_year: "Model year",
+    fin: "VIN",
+    fuel: "Fuel",
+    archived: "Archived",
+    date: "Date",
+    odometer: "Odometer",
+    category: "Category",
+    no_category: "No category",
+    dealer: "Dealer",
+    description: "Transaction",
+    amount: "Amount",
+    notes: "Additional info",
+    vehicle: "Vehicle",
+    records: "Transactions",
+    no_vehicles: "No vehicles available.",
+    no_records: "No entries available.",
+    loading: "Loading …",
+    saved: "Saved.",
+    deleted: "Vehicle deleted.",
+    archived_vehicle: "Vehicle archived.",
+    export_started: "CSV download started.",
+    confirm_delete: "Delete this vehicle?",
+    confirm_delete_with_records: "This vehicle has transactions and will be archived. Continue?",
+    error: "Error",
+    category_purchase: "Purchase",
+    category_sale: "Sale",
+    category_maintenance: "Maintenance",
+    category_refueling: "Refueling",
+    category_insurance: "Insurance",
+    category_tax: "Tax",
+    category_repair: "Repair",
+    category_tuv: "TÜV",
+    category_accessories: "Accessories",
+    category_other: "Other",
+  },
+};
+
+export function language(hass) {
+  const value = hass?.language || hass?.locale?.language || "de";
+  const lang = String(value).toLowerCase().split("-")[0];
+  return translations[lang] ? lang : "de";
+}
+
+export function t(hass, key, variables = {}) {
+  const lang = language(hass);
+  let value = translations[lang]?.[key] || translations.de[key] || key;
+  for (const [name, replacement] of Object.entries(variables)) {
+    value = value.replaceAll(`{${name}}`, String(replacement));
+  }
+  return value;
+}
+
+export function categoryLabel(hass, category) {
+  if (!category) return "";
+  return t(hass, `category_${categoryKeys[category] || "other"}`);
+}
+
+export function vehicleLabel(vehicle) {
+  if (!vehicle) return "";
+  if (vehicle.license_plate) return vehicle.license_plate;
+  const label = [vehicle.manufacturer, vehicle.model].filter(Boolean).join(" ");
+  return label || `#${vehicle.id}`;
+}
+
+export function vehicleDisplayLabel(hass, vehicle) {
+  const label = vehicleLabel(vehicle);
+  return vehicle.archived ? `${label} (${t(hass, "archived")})` : label;
+}
+
+export function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+export function displayValue(value) {
+  return value === null || value === undefined ? "" : String(value);
+}
+
+export function inputValue(value) {
+  return value === null || value === undefined ? "" : String(value);
+}
+
+export function numberValue(value) {
+  if (value === "" || value === null || value === undefined) return null;
+  return Number(value);
+}
+
+export function today() {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+}
+
+export async function loadVehicles(hass) {
+  return hass.callWS({ type: "autodaten/vehicles_list" });
+}
+
+export async function loadRecords(hass, filters = {}) {
+  return hass.callWS({
+    type: "autodaten/records_list",
+    vehicle_id: filters.vehicle_id || null,
+    category: filters.category || null,
+  });
+}
+
+export function errorMessage(hass, error) {
+  return error?.message || error?.error?.message || t(hass, "error");
+}
+
+export function notifyUpdated(source) {
+  window.dispatchEvent(new CustomEvent("autodaten-updated", { detail: { source } }));
+}
+
+export function downloadCsv(filename, content, contentType) {
+  const blob = new Blob([content], { type: contentType || "text/csv; charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename || "autodaten_export.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+export const cardStyles = `
+  .autodaten-card { display: block; }
+  .autodaten-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .autodaten-header h2 { margin: 0; font-size: 20px; font-weight: 500; }
+  .autodaten-toolbar, .autodaten-actions, .autodaten-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+  .autodaten-toolbar { margin-bottom: 12px; }
+  .autodaten-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .autodaten-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .autodaten-field label, .autodaten-filter label { font-size: 12px; opacity: .75; }
+  .autodaten-field input, .autodaten-field select, .autodaten-filter select, .autodaten-select {
+    box-sizing: border-box; width: 100%; min-height: 40px; padding: 8px; border: 1px solid var(--divider-color, #bdbdbd);
+    border-radius: 4px; background: var(--card-background-color, #fff); color: var(--primary-text-color, #212121); font: inherit;
+  }
+  .autodaten-checkbox { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+  .autodaten-actions { margin-top: 4px; }
+  .autodaten-filters { margin: 12px 0; }
+  .autodaten-filter { display: flex; flex-direction: column; gap: 4px; min-width: 180px; flex: 1; }
+  button { min-height: 40px; padding: 8px 14px; border: 0; border-radius: 4px; cursor: pointer; font: inherit; }
+  .autodaten-primary { background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
+  .autodaten-secondary { background: var(--secondary-background-color, #eee); color: var(--primary-text-color, #212121); }
+  .autodaten-danger { background: var(--error-color, #b00020); color: #fff; }
+  .autodaten-status { min-height: 20px; margin: 8px 0; font-size: 13px; }
+  .autodaten-status-error { color: var(--error-color, #b00020); }
+  .autodaten-table-wrap { overflow-x: auto; }
+  .autodaten-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .autodaten-table th, .autodaten-table td { padding: 8px; border-bottom: 1px solid var(--divider-color, #e0e0e0); text-align: left; vertical-align: top; }
+  .autodaten-table th { opacity: .75; white-space: nowrap; }
+  .autodaten-record-vehicle { display: block; margin-top: 3px; font-size: 11px; opacity: .65; }
+  .autodaten-empty { padding: 16px 0; opacity: .7; }
+  @media (max-width: 600px) { .autodaten-form { grid-template-columns: 1fr; } }
+`;
