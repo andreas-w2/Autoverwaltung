@@ -175,6 +175,7 @@ async def websocket_records_list(
         probatio.Optional("dealer"): probatio.Any(None, str),
         probatio.Optional("description"): probatio.Any(None, str),
         probatio.Optional("amount"): probatio.Any(None, int, float),
+        probatio.Optional("liters"): probatio.Any(None, int, float),
         probatio.Optional("notes"): probatio.Any(None, str),
     }
 )

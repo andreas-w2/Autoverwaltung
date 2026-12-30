@@ -167,6 +167,10 @@ class AutoDatenVorgangecard extends HTMLElement {
             <input id="autodaten-record-amount" name="amount" type="number" step="any">
           </div>
           <div class="autodaten-field">
+            <label for="autodaten-record-liters">${escapeHtml(t(this._hass, "liters"))}</label>
+            <input id="autodaten-record-liters" name="liters" type="number" step="any">
+          </div>
+          <div class="autodaten-field">
             <label for="autodaten-record-notes">${escapeHtml(t(this._hass, "notes"))}</label>
             <input id="autodaten-record-notes" name="notes" type="text">
           </div>
@@ -232,6 +236,8 @@ class AutoDatenVorgangecard extends HTMLElement {
         <td>${escapeHtml(displayValue(record.dealer))}</td>
         <td>${escapeHtml(displayValue(record.description))}</td>
         <td>${escapeHtml(formatCurrency(this._hass, record.amount))}</td>
+        <td>${escapeHtml(displayValue(record.liters))}</td>
+        <td>${escapeHtml(formatCurrency(this._hass, record.liter_price))}</td>
         <td>${escapeHtml(displayValue(record.notes))}</td>
       </tr>`).join("");
     container.innerHTML = `
@@ -244,6 +250,8 @@ class AutoDatenVorgangecard extends HTMLElement {
             <th>${escapeHtml(t(this._hass, "dealer"))}</th>
             <th>${escapeHtml(t(this._hass, "description"))}</th>
             <th>${escapeHtml(t(this._hass, "amount_eur"))}</th>
+            <th>${escapeHtml(t(this._hass, "liters"))}</th>
+            <th>${escapeHtml(t(this._hass, "liter_price"))}</th>
             <th>${escapeHtml(t(this._hass, "notes"))}</th>
           </tr></thead>
           <tbody>${rows}</tbody>
@@ -263,6 +271,7 @@ class AutoDatenVorgangecard extends HTMLElement {
       dealer: text("dealer"),
       description: text("description"),
       amount: numberValue(value("amount")),
+      liters: numberValue(value("liters")),
       notes: text("notes"),
     };
   }

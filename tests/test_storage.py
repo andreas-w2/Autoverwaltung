@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import sqlite3
 from pathlib import Path
 import tempfile
 import unittest
@@ -96,7 +97,7 @@ class AutoDatenStoreTest(unittest.TestCase):
 
         csv_content = self.store.export_csv(vehicle_id=first["id"])
         self.assertTrue(csv_content.startswith("\ufeff"))
-        self.assertIn("Fahrzeug,Datum,KM-Stand,Kategorie,Händler,Vorgang,Betrag (EUR),Zusatzinfo", csv_content)
+        self.assertIn("Fahrzeug,Datum,KM-Stand,Kategorie,Händler,Vorgang,Betrag (EUR),Liter,Literpreis (EUR),Zusatzinfo", csv_content)
         self.assertIn("ERST-1", csv_content)
         self.assertIn("Ölwechsel", csv_content)
         self.assertNotIn("ZWEIT-2", csv_content)
@@ -144,6 +145,46 @@ class AutoDatenStoreTest(unittest.TestCase):
         self.assertEqual(len(self.store.list_records(include_archived=True)), 2)
         self.assertNotIn("Archivierter Vorgang", self.store.export_csv())
         self.assertIn("Archivierter Vorgang", self.store.export_csv(include_archived=True))
+
+    def test_liters_migration(self) -> None:
+        database_path = Path(self.temp_directory.name) / "legacy.sqlite3"
+        connection = sqlite3.connect(database_path)
+        connection.execute(
+            """
+            CREATE TABLE records (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                vehicle_id INTEGER,
+                date TEXT,
+                odometer REAL,
+                category TEXT,
+                dealer TEXT,
+                description TEXT,
+                amount REAL,
+                notes TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.close()
+
+        store = STORAGE.AutoDatenStore(database_path)
+        record = store.create_record({"amount": 90, "liters": 45})
+        self.assertEqual(record["liter_price"], 2)
+
+    def test_liters_and_liter_price(self) -> None:
+        record = self.store.create_record({"amount": 80, "liters": 40})
+        self.assertEqual(record["liters"], 40)
+        self.assertEqual(record["liter_price"], 2)
+
+        without_liters = self.store.create_record({"amount": 80})
+        self.assertIsNone(without_liters["liter_price"])
+        zero_liters = self.store.create_record({"amount": 80, "liters": 0})
+        self.assertIsNone(zero_liters["liter_price"])
+
+        csv_content = self.store.export_csv()
+        self.assertIn("Liter,Literpreis (EUR)", csv_content)
+        self.assertIn("40.0,2.0", csv_content)
 
     def test_validation_and_persistence(self) -> None:
         vehicle = self.store.create_vehicle({"license_plate": "TEST-123"})
