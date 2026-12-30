@@ -1,6 +1,7 @@
 import {
   cardStyles,
   escapeHtml,
+  fullWidthGridOptions,
   inputValue,
   loadVehicles,
   errorMessage,
@@ -8,6 +9,7 @@ import {
   numberValue,
   t,
   vehicleDisplayLabel,
+  visibleVehicles,
 } from "./autodaten-common.js";
 
 const fields = [
@@ -30,6 +32,7 @@ class AutoDatenFahrzeugeCard extends HTMLElement {
     this._vehicles = [];
     this._selectedId = "new";
     this._selectionInitialized = false;
+    this._showArchived = false;
     this._status = { message: "", error: false };
     this._onUpdated = this._onUpdated.bind(this);
   }
@@ -51,6 +54,8 @@ class AutoDatenFahrzeugeCard extends HTMLElement {
   }
 
   connectedCallback() {
+    this.style.display = "block";
+    this.style.width = "100%";
     window.addEventListener("autodaten-updated", this._onUpdated);
   }
 
@@ -62,6 +67,10 @@ class AutoDatenFahrzeugeCard extends HTMLElement {
     return 6;
   }
 
+  getGridOptions() {
+    return fullWidthGridOptions();
+  }
+
   _onUpdated(event) {
     if (event.detail?.source !== this) this._load();
   }
@@ -71,14 +80,10 @@ class AutoDatenFahrzeugeCard extends HTMLElement {
     try {
       this._vehicles = await loadVehicles(this._hass);
       if (!this._selectionInitialized) {
-        const first = this._vehicles.find((vehicle) => !vehicle.archived) || this._vehicles[0];
-        this._selectedId = first ? String(first.id) : "new";
         this._selectionInitialized = true;
+        this._selectedId = "new";
       }
-      if (this._selectedId !== "new" && !this._selectedVehicle()) {
-        const first = this._vehicles.find((vehicle) => !vehicle.archived) || this._vehicles[0];
-        this._selectedId = first ? String(first.id) : "new";
-      }
+      this._ensureSelection();
       this._render();
     } catch (error) {
       this._render();
@@ -86,8 +91,19 @@ class AutoDatenFahrzeugeCard extends HTMLElement {
     }
   }
 
+  _visibleVehicles() {
+    return visibleVehicles(this._vehicles, this._showArchived);
+  }
+
+  _ensureSelection() {
+    if (this._selectedId !== "new" && !this._selectedVehicle()) {
+      const first = this._visibleVehicles()[0];
+      this._selectedId = first ? String(first.id) : "new";
+    }
+  }
+
   _selectedVehicle() {
-    return this._vehicles.find((vehicle) => String(vehicle.id) === String(this._selectedId));
+    return this._visibleVehicles().find((vehicle) => String(vehicle.id) === String(this._selectedId));
   }
 
   _render() {
@@ -96,7 +112,7 @@ class AutoDatenFahrzeugeCard extends HTMLElement {
     const values = selected || {};
     const options = [
       `<option value="new" ${this._selectedId === "new" ? "selected" : ""}>${escapeHtml(t(this._hass, "new_vehicle"))}</option>`,
-      ...this._vehicles.map((vehicle) => `
+      ...this._visibleVehicles().map((vehicle) => `
         <option value="${vehicle.id}" ${String(vehicle.id) === String(this._selectedId) ? "selected" : ""}>
           ${escapeHtml(vehicleDisplayLabel(this._hass, vehicle))}
         </option>`),
@@ -119,8 +135,12 @@ class AutoDatenFahrzeugeCard extends HTMLElement {
             <label for="autodaten-vehicle-select">${escapeHtml(t(this._hass, "select_vehicle"))}</label>
             <select id="autodaten-vehicle-select" class="autodaten-select">${options}</select>
           </div>
+          <label class="autodaten-checkbox">
+            <input id="autodaten-show-archived" type="checkbox" ${this._showArchived ? "checked" : ""}>
+            ${escapeHtml(t(this._hass, "show_archived"))}
+          </label>
         </div>
-        ${this._vehicles.length === 0 ? `<div class="autodaten-empty">${escapeHtml(t(this._hass, "no_vehicles"))}</div>` : ""}
+        ${this._visibleVehicles().length === 0 ? `<div class="autodaten-empty">${escapeHtml(t(this._hass, "no_vehicles"))}</div>` : ""}
         <form id="autodaten-vehicle-form" class="autodaten-form">
           ${formFields}
           <div class="autodaten-field">
@@ -143,6 +163,11 @@ class AutoDatenFahrzeugeCard extends HTMLElement {
     this.querySelector("#autodaten-vehicle-select")?.addEventListener("change", (event) => {
       this._selectedId = event.target.value;
       this._status = { message: "", error: false };
+      this._render();
+    });
+    this.querySelector("#autodaten-show-archived")?.addEventListener("change", (event) => {
+      this._showArchived = event.target.checked;
+      this._ensureSelection();
       this._render();
     });
     this.querySelector("#autodaten-vehicle-form")?.addEventListener("submit", (event) => {

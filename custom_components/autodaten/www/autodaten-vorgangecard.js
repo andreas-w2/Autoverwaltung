@@ -6,6 +6,8 @@ import {
   downloadCsv,
   errorMessage,
   escapeHtml,
+  formatCurrency,
+  fullWidthGridOptions,
   loadRecords,
   loadVehicles,
   notifyUpdated,
@@ -13,6 +15,7 @@ import {
   t,
   today,
   vehicleDisplayLabel,
+  visibleVehicles,
 } from "./autodaten-common.js";
 
 class AutoDatenVorgangecard extends HTMLElement {
@@ -21,6 +24,7 @@ class AutoDatenVorgangecard extends HTMLElement {
     this._vehicles = [];
     this._records = [];
     this._filters = { vehicle_id: "", category: "" };
+    this._showArchived = false;
     this._status = { message: "", error: false };
     this._onUpdated = this._onUpdated.bind(this);
   }
@@ -42,6 +46,8 @@ class AutoDatenVorgangecard extends HTMLElement {
   }
 
   connectedCallback() {
+    this.style.display = "block";
+    this.style.width = "100%";
     window.addEventListener("autodaten-updated", this._onUpdated);
   }
 
@@ -53,6 +59,10 @@ class AutoDatenVorgangecard extends HTMLElement {
     return 8;
   }
 
+  getGridOptions() {
+    return fullWidthGridOptions();
+  }
+
   _onUpdated(event) {
     if (event.detail?.source !== this) this._load();
   }
@@ -60,12 +70,9 @@ class AutoDatenVorgangecard extends HTMLElement {
   async _load() {
     if (!this._hass) return;
     try {
-      const [vehicles, records] = await Promise.all([
-        loadVehicles(this._hass),
-        loadRecords(this._hass, this._filters),
-      ]);
-      this._vehicles = vehicles;
-      this._records = records;
+      this._vehicles = await loadVehicles(this._hass);
+      this._ensureVisibleFilter();
+      this._records = await loadRecords(this._hass, this._filters);
       this._render();
     } catch (error) {
       this._render();
@@ -82,6 +89,19 @@ class AutoDatenVorgangecard extends HTMLElement {
     }
   }
 
+  _visibleVehicles() {
+    return visibleVehicles(this._vehicles, this._showArchived);
+  }
+
+  _ensureVisibleFilter() {
+    if (
+      this._filters.vehicle_id &&
+      !this._visibleVehicles().some((vehicle) => String(vehicle.id) === String(this._filters.vehicle_id))
+    ) {
+      this._filters.vehicle_id = "";
+    }
+  }
+
   _vehicleOptions(selected, includeAll) {
     const options = [];
     if (includeAll) {
@@ -89,7 +109,7 @@ class AutoDatenVorgangecard extends HTMLElement {
     } else {
       options.push(`<option value="" ${!selected ? "selected" : ""}>${escapeHtml(t(this._hass, "no_vehicle"))}</option>`);
     }
-    options.push(...this._vehicles.map((vehicle) => `
+    options.push(...this._visibleVehicles().map((vehicle) => `
       <option value="${vehicle.id}" ${String(vehicle.id) === String(selected) ? "selected" : ""}>
         ${escapeHtml(vehicleDisplayLabel(this._hass, vehicle))}
       </option>`));
@@ -143,7 +163,7 @@ class AutoDatenVorgangecard extends HTMLElement {
             <input id="autodaten-record-description" name="description" type="text">
           </div>
           <div class="autodaten-field">
-            <label for="autodaten-record-amount">${escapeHtml(t(this._hass, "amount"))}</label>
+            <label for="autodaten-record-amount">${escapeHtml(t(this._hass, "amount_eur"))}</label>
             <input id="autodaten-record-amount" name="amount" type="number" step="any">
           </div>
           <div class="autodaten-field">
@@ -163,6 +183,10 @@ class AutoDatenVorgangecard extends HTMLElement {
             <label for="autodaten-filter-category">${escapeHtml(t(this._hass, "filter_category"))}</label>
             <select id="autodaten-filter-category">${this._categoryOptions(this._filters.category, true)}</select>
           </div>
+          <label class="autodaten-checkbox">
+            <input id="autodaten-show-archived" type="checkbox" ${this._showArchived ? "checked" : ""}>
+            ${escapeHtml(t(this._hass, "show_archived"))}
+          </label>
         </div>
         <div id="autodaten-records"></div>
         <div class="${statusClass}" role="status">${escapeHtml(this._status.message)}</div>
@@ -177,6 +201,11 @@ class AutoDatenVorgangecard extends HTMLElement {
       this._save();
     });
     this.querySelector("#autodaten-export")?.addEventListener("click", () => this._export());
+    this.querySelector("#autodaten-show-archived")?.addEventListener("change", (event) => {
+      this._showArchived = event.target.checked;
+      this._ensureVisibleFilter();
+      this._load();
+    });
     this.querySelector("#autodaten-filter-vehicle")?.addEventListener("change", (event) => {
       this._filters.vehicle_id = event.target.value ? Number(event.target.value) : "";
       this._loadRecords();
@@ -201,7 +230,7 @@ class AutoDatenVorgangecard extends HTMLElement {
         <td>${escapeHtml(categoryLabel(this._hass, record.category))}</td>
         <td>${escapeHtml(displayValue(record.dealer))}</td>
         <td>${escapeHtml(displayValue(record.description))}</td>
-        <td>${escapeHtml(displayValue(record.amount))}</td>
+        <td>${escapeHtml(formatCurrency(this._hass, record.amount))}</td>
         <td>${escapeHtml(displayValue(record.notes))}</td>
       </tr>`).join("");
     container.innerHTML = `
@@ -213,7 +242,7 @@ class AutoDatenVorgangecard extends HTMLElement {
             <th>${escapeHtml(t(this._hass, "category"))}</th>
             <th>${escapeHtml(t(this._hass, "dealer"))}</th>
             <th>${escapeHtml(t(this._hass, "description"))}</th>
-            <th>${escapeHtml(t(this._hass, "amount"))}</th>
+            <th>${escapeHtml(t(this._hass, "amount_eur"))}</th>
             <th>${escapeHtml(t(this._hass, "notes"))}</th>
           </tr></thead>
           <tbody>${rows}</tbody>
