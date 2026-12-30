@@ -17,7 +17,7 @@ class RepositoryStructureTest(unittest.TestCase):
         manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(hacs["name"], "Autodaten")
         self.assertEqual(manifest["domain"], "autodaten")
-        self.assertEqual(manifest["version"], "1.5.0")
+        self.assertEqual(manifest["version"], "1.6.0")
         self.assertTrue(manifest["codeowners"])
         self.assertTrue(
             {"frontend", "http", "websocket_api"}.issubset(manifest["dependencies"])
@@ -57,6 +57,17 @@ class RepositoryStructureTest(unittest.TestCase):
         websocket = (INTEGRATION / "websocket_api.py").read_text(encoding="utf-8")
         self.assertIn("include_archived", websocket)
 
+    def test_record_admin_features(self) -> None:
+        card = (INTEGRATION / "www" / "autodaten-vorgangecard.js").read_text(encoding="utf-8")
+        websocket = (INTEGRATION / "websocket_api.py").read_text(encoding="utf-8")
+        self.assertIn("_sortedRecords", card)
+        self.assertIn("data-sort", card)
+        self.assertIn("data-record-action", card)
+        self.assertIn("pencilIcon", card)
+        self.assertIn("trashIcon", card)
+        self.assertIn("autodaten/record_update", websocket)
+        self.assertIn("autodaten/record_delete", websocket)
+
     def test_liters_field_is_integrated(self) -> None:
         storage = (INTEGRATION / "storage.py").read_text(encoding="utf-8")
         websocket = (INTEGRATION / "websocket_api.py").read_text(encoding="utf-8")
@@ -77,6 +88,7 @@ class RepositoryStructureTest(unittest.TestCase):
         self.assertIn("chart_bar", card)
         self.assertIn("chart_line", card)
         self.assertIn("chart_pie", card)
+        self.assertIn('translatedTitle === "statistics_title" ? "Statistiken"', card)
 
     def test_zip_contains_installable_integration(self) -> None:
         with ZipFile(ROOT / "dist" / "autodaten.zip") as archive:
