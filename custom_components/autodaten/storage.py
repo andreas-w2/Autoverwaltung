@@ -363,8 +363,9 @@ class AutoDatenStore:
             return {"id": vehicle_id, "action": "deleted"}
 
     def list_records(
-        self, vehicle_id: Any = None, category: Any = None
+        self, vehicle_id: Any = None, category: Any = None, include_archived: bool = False
     ) -> list[dict[str, Any]]:
+        include_archived = self._archived(include_archived)
         where: list[str] = []
         parameters: list[Any] = []
         if vehicle_id is not None:
@@ -377,6 +378,8 @@ class AutoDatenStore:
             if normalized_category is not None:
                 where.append("r.category = ?")
                 parameters.append(normalized_category)
+        if not include_archived:
+            where.append("(r.vehicle_id IS NULL OR v.archived = 0)")
         query = """
             SELECT r.*, v.license_plate, v.manufacturer, v.model,
                    v.archived AS vehicle_archived
@@ -419,9 +422,13 @@ class AutoDatenStore:
             return self._record_dict(self._get_record(connection, cursor.lastrowid))
 
     def export_csv(
-        self, vehicle_id: Any = None, category: Any = None
+        self, vehicle_id: Any = None, category: Any = None, include_archived: bool = False
     ) -> str:
-        records = self.list_records(vehicle_id=vehicle_id, category=category)
+        records = self.list_records(
+            vehicle_id=vehicle_id,
+            category=category,
+            include_archived=include_archived,
+        )
         output = io.StringIO()
         writer = csv.writer(output, lineterminator="\r\n")
         writer.writerow(

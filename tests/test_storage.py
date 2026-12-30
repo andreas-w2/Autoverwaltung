@@ -116,7 +116,10 @@ class AutoDatenStoreTest(unittest.TestCase):
             item for item in self.store.list_vehicles() if item["id"] == vehicle["id"]
         )
         self.assertTrue(archived["archived"])
-        self.assertEqual(len(self.store.list_records()), 1)
+        self.assertEqual(len(self.store.list_records()), 0)
+        self.assertEqual(len(self.store.list_records(include_archived=True)), 1)
+        self.assertNotIn("TEST-123", self.store.export_csv())
+        self.assertIn("TEST-123", self.store.export_csv(include_archived=True))
 
         empty = self.store.create_vehicle({})
         result = self.store.delete_vehicle(empty["id"], confirm=True)
@@ -124,6 +127,23 @@ class AutoDatenStoreTest(unittest.TestCase):
         self.assertNotIn(
             empty["id"], [item["id"] for item in self.store.list_vehicles()]
         )
+
+    def test_archived_records_are_hidden_by_default(self) -> None:
+        active = self.store.create_vehicle({"license_plate": "AKTIV-1"})
+        archived = self.store.create_vehicle({"license_plate": "ARCHIV-1"})
+        self.store.create_record(
+            {"vehicle_id": active["id"], "description": "Aktiver Vorgang"}
+        )
+        self.store.create_record(
+            {"vehicle_id": archived["id"], "description": "Archivierter Vorgang"}
+        )
+        self.store.delete_vehicle(archived["id"], confirm=True)
+
+        visible = self.store.list_records()
+        self.assertEqual([record["description"] for record in visible], ["Aktiver Vorgang"])
+        self.assertEqual(len(self.store.list_records(include_archived=True)), 2)
+        self.assertNotIn("Archivierter Vorgang", self.store.export_csv())
+        self.assertIn("Archivierter Vorgang", self.store.export_csv(include_archived=True))
 
     def test_validation_and_persistence(self) -> None:
         vehicle = self.store.create_vehicle({"license_plate": "TEST-123"})
