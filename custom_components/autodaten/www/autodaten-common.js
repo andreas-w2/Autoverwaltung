@@ -69,6 +69,12 @@ const translations = {
     fuel: "Kraftstoff",
     archived: "Archiviert",
     show_archived: "Archivierte anzeigen",
+    image: "Bild-URL",
+    image_upload: "Bild hochladen (max. 2 MB)",
+    image_too_large: "Das Bild ist größer als 2 MB.",
+    delete_with_records: "Fahrzeug und Vorgänge löschen",
+    confirm_delete_records_final: "Fahrzeug und alle zugehörigen Vorgänge endgültig löschen? Dies kann nicht rückgängig gemacht werden.",
+    deleted_with_records: "Fahrzeug und zugehörige Vorgänge gelöscht.",
     date: "Datum",
     odometer: "KM-Stand",
     category: "Kategorie",
@@ -147,6 +153,12 @@ const translations = {
     fuel: "Fuel",
     archived: "Archived",
     show_archived: "Show archived",
+    image: "Image URL",
+    image_upload: "Upload image (max. 2 MB)",
+    image_too_large: "The image is larger than 2 MB.",
+    delete_with_records: "Delete vehicle and transactions",
+    confirm_delete_records_final: "Permanently delete the vehicle and all associated transactions? This cannot be undone.",
+    deleted_with_records: "Vehicle and associated transactions deleted.",
     date: "Date",
     odometer: "Odometer",
     category: "Category",
@@ -233,6 +245,37 @@ export function fullWidthGridOptions() {
   return { columns: "full", rows: "auto" };
 }
 
+export function applyCardConfig(card, config = {}) {
+  const background = config.background_color ?? config.backgroundColor;
+  if (background) {
+    card.style.setProperty("--autodaten-background", background);
+    card.style.backgroundColor = background;
+  } else {
+    card.style.removeProperty("--autodaten-background");
+    card.style.removeProperty("background-color");
+  }
+  const width = config.width ?? config.card_width ?? "100%";
+  card.style.width = width === "full" ? "100%" : String(width);
+}
+
+export function cardGridOptions(config = {}) {
+  const columns = config.grid_columns ?? config.gridColumns;
+  if (columns !== undefined && columns !== null && columns !== "") {
+    return { columns, rows: "auto" };
+  }
+  const width = config.width ?? config.card_width;
+  if (typeof width === "string" && width.endsWith("%")) {
+    const percent = Number.parseFloat(width);
+    if (percent > 0 && percent < 100) {
+      return {
+        columns: Math.max(1, Math.min(12, Math.round((percent / 100) * 12))),
+        rows: "auto",
+      };
+    }
+  }
+  return fullWidthGridOptions();
+}
+
 export function escapeHtml(value) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -295,7 +338,7 @@ export function downloadCsv(filename, content, contentType) {
 }
 
 export const cardStyles = `
-  .autodaten-card { display: block; width: 100%; }
+  .autodaten-card { display: block; width: 100%; background: var(--autodaten-background, var(--card-background-color, #fff)); }
   .autodaten-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
   .autodaten-header h2 { margin: 0; font-size: 20px; font-weight: 500; }
   .autodaten-toolbar, .autodaten-actions, .autodaten-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }

@@ -5,7 +5,8 @@ import {
   errorMessage,
   escapeHtml,
   formatCurrency,
-  fullWidthGridOptions,
+  applyCardConfig,
+  cardGridOptions,
   loadRecords,
   loadVehicles,
   t,
@@ -246,6 +247,7 @@ class AutoDatenStatistikCard extends HTMLElement {
 
   setConfig(config) {
     this._config = config || {};
+    applyCardConfig(this, this._config);
   }
 
   set hass(hass) {
@@ -258,7 +260,7 @@ class AutoDatenStatistikCard extends HTMLElement {
 
   connectedCallback() {
     this.style.display = "block";
-    this.style.width = "100%";
+    applyCardConfig(this, this._config);
     window.addEventListener("autodaten-updated", this._onUpdated);
   }
 
@@ -271,7 +273,7 @@ class AutoDatenStatistikCard extends HTMLElement {
   }
 
   getGridOptions() {
-    return fullWidthGridOptions();
+    return cardGridOptions(this._config);
   }
 
   _onUpdated(event) {

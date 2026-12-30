@@ -30,6 +30,7 @@ VEHICLE_TEXT_FIELDS = (
     "model",
     "fin",
     "fuel",
+    "image",
 )
 VEHICLE_DATE_FIELDS = ("purchase_date", "sale_date")
 VEHICLE_NUMBER_FIELDS = ("purchase_km", "sale_km")
@@ -78,6 +79,7 @@ class AutoDatenStore:
                     model_year INTEGER,
                     fin TEXT,
                     fuel TEXT,
+                    image TEXT,
                     archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
@@ -104,7 +106,7 @@ class AutoDatenStore:
                     ON records(category);
                 CREATE INDEX IF NOT EXISTS idx_autodaten_records_date
                     ON records(date);
-                PRAGMA user_version = 2;
+                PRAGMA user_version = 3;
                 """
             )
             columns = {
@@ -113,6 +115,12 @@ class AutoDatenStore:
             }
             if "liters" not in columns:
                 connection.execute("ALTER TABLE records ADD COLUMN liters REAL")
+            vehicle_columns = {
+                row["name"]
+                for row in connection.execute("PRAGMA table_info(vehicles)")
+            }
+            if "image" not in vehicle_columns:
+                connection.execute("ALTER TABLE vehicles ADD COLUMN image TEXT")
 
     @staticmethod
     def _now() -> str:
@@ -332,8 +340,8 @@ class AutoDatenStore:
                 INSERT INTO vehicles (
                     purchase_date, sale_date, purchase_km, sale_km,
                     license_plate, holder, manufacturer, model, model_year,
-                    fin, fuel, archived, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    fin, fuel, image, archived, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     values["purchase_date"],
@@ -347,6 +355,7 @@ class AutoDatenStore:
                     values["model_year"],
                     values["fin"],
                     values["fuel"],
+                    values["image"],
                     values["archived"],
                     now,
                     now,
@@ -372,7 +381,9 @@ class AutoDatenStore:
                 )
             return self._vehicle_dict(self._get_vehicle(connection, vehicle_id))
 
-    def delete_vehicle(self, vehicle_id: int, confirm: bool = False) -> dict[str, Any]:
+    def delete_vehicle(
+        self, vehicle_id: int, confirm: bool = False, delete_records: bool = False
+    ) -> dict[str, Any]:
         if confirm is not True:
             raise ValueError("confirmation_required")
         vehicle_id = self._identifier(vehicle_id, "vehicle_id")
@@ -381,6 +392,14 @@ class AutoDatenStore:
             record_count = connection.execute(
                 "SELECT COUNT(*) FROM records WHERE vehicle_id = ?", (vehicle_id,)
             ).fetchone()[0]
+            if delete_records:
+                connection.execute("DELETE FROM records WHERE vehicle_id = ?", (vehicle_id,))
+                connection.execute("DELETE FROM vehicles WHERE id = ?", (vehicle_id,))
+                return {
+                    "id": vehicle_id,
+                    "action": "deleted_with_records",
+                    "record_count": record_count,
+                }
             if record_count:
                 connection.execute(
                     "UPDATE vehicles SET archived = 1, updated_at = ? WHERE id = ?",
