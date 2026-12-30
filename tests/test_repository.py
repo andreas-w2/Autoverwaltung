@@ -1,0 +1,54 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import struct
+import unittest
+from zipfile import ZipFile
+
+
+ROOT = Path(__file__).parents[1]
+INTEGRATION = ROOT / "custom_components" / "autodaten"
+
+
+class RepositoryStructureTest(unittest.TestCase):
+    def test_hacs_and_manifest_metadata(self) -> None:
+        hacs = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))
+        manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(hacs["name"], "Autodaten")
+        self.assertEqual(manifest["domain"], "autodaten")
+        self.assertEqual(manifest["version"], "1.1.0")
+        self.assertTrue(manifest["codeowners"])
+        self.assertTrue(
+            {"frontend", "http", "websocket_api"}.issubset(manifest["dependencies"])
+        )
+
+    def test_brand_assets_and_frontend_location(self) -> None:
+        for filename, dimensions in (("icon.png", (256, 256)), ("icon@2x.png", (512, 512))):
+            data = (INTEGRATION / "brand" / filename).read_bytes()
+            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(struct.unpack(">II", data[16:24]), dimensions)
+        for filename in (
+            "autodaten-common.js",
+            "autodaten-fahrzeuge-card.js",
+            "autodaten-vorgangecard.js",
+        ):
+            self.assertTrue((INTEGRATION / "www" / filename).is_file())
+        self.assertFalse((ROOT / "www").exists())
+        init = (INTEGRATION / "__init__.py").read_text(encoding="utf-8")
+        self.assertIn("async_register_static_paths", init)
+        self.assertIn("add_extra_js_url", init)
+
+    def test_zip_contains_installable_integration(self) -> None:
+        with ZipFile(ROOT / "dist" / "autodaten.zip") as archive:
+            self.assertIsNone(archive.testzip())
+            names = archive.namelist()
+            self.assertIn("custom_components/autodaten/manifest.json", names)
+            self.assertIn("custom_components/autodaten/brand/icon.png", names)
+            self.assertIn("custom_components/autodaten/www/autodaten-common.js", names)
+            self.assertFalse(any(name.startswith("www/") for name in names))
+            self.assertFalse(any(name.endswith("strings.json") for name in names))
+
+
+if __name__ == "__main__":
+    unittest.main()

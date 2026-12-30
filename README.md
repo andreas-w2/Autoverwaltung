@@ -14,28 +14,35 @@ Autodaten ist eine HomeAssistant-Integration zur Verwaltung mehrerer Kraftfahrze
 - CSV-Download mit denselben Filtern
 - Deutsch und Englisch; die Übersetzungen sind für weitere Sprachen vorbereitet
 - Alle Fachfelder sind optional
+- Automatisch geladene Lovelace-Cards ohne separates `www`-Verzeichnis
+
+## Installation über HACS / Marketplace
+
+**Voraussetzung:** Das GitHub-Repository muss für HACS/Marketplace öffentlich sein.
+
+1. Die Repository-URL `https://github.com/andreas-w2/Autoverwaltung` als **Integration** im Marketplace oder in HACS hinzufügen.
+2. **Autodaten** installieren.
+3. Unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** die Integration **Autodaten** auswählen.
+4. Nach einem Update HomeAssistant bei Bedarf neu starten.
+
+Die Integration bringt ihre JavaScript-Cards selbst mit. Es sind keine separat eingetragenen Dashboard-Ressourcen und kein manuelles Kopieren des `www`-Verzeichnisses erforderlich.
 
 ## Installation aus der ZIP-Datei
 
 Das fertige Installations-ZIP liegt unter `dist/autodaten.zip`.
 
-1. Den Inhalt der ZIP-Datei in das HomeAssistant-Konfigurationsverzeichnis kopieren.
-2. `custom_components/autodaten` nach `<config>/custom_components/autodaten` kopieren.
-3. `www/autodaten` nach `<config>/www/autodaten` kopieren.
-4. HomeAssistant neu starten.
-5. Unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** die Integration **Autodaten** auswählen.
+1. Die ZIP-Datei entpacken.
+2. Den Ordner `custom_components/autodaten` nach `<config>/custom_components/autodaten` kopieren.
+3. HomeAssistant neu starten.
+4. Unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** die Integration **Autodaten** auswählen.
+
+Das ZIP enthält die Cards bereits innerhalb von `custom_components/autodaten/www`. Ein zusätzliches `<config>/www/autodaten` ist nicht nötig.
 
 Die SQLite-Datenbank wird als `<config>/.storage/autodaten.sqlite3` angelegt. Ein Neustart oder eine Neukonfiguration löscht die Daten nicht.
 
-## Lovelace-Cards einbinden
+## Lovelace-Cards verwenden
 
-1. Ein Dashboard im Bearbeitungsmodus öffnen.
-2. Unter **Einstellungen des Dashboards → Ressourcen** folgende zwei Ressourcen hinzufügen:
-   - `/local/autodaten/autodaten-fahrzeuge-card.js`
-   - `/local/autodaten/autodaten-vorgangecard.js`
-3. Bei beiden Ressourcen **JavaScript Module** aktivieren.
-4. Die Datei `autodaten-common.js` nicht separat als Ressource eintragen; sie wird von beiden Cards importiert.
-5. Die Cards über die Card-Auswahl oder per YAML hinzufügen:
+Die Integration lädt beide Cards automatisch als JavaScript-Module. Zum Verwenden müssen sie nur noch dem Dashboard hinzugefügt werden, zum Beispiel per YAML:
 
 ```yaml
 type: custom:autodaten-fahrzeuge-card
@@ -56,6 +63,14 @@ Die Karte **Fahrzeuge** dient der Verwaltung und Auswahl der Fahrzeuge. Die Kart
 - Archivierte Fahrzeuge sind im Dropdown mit dem Status **Archiviert** gekennzeichnet und können über das Formular reaktiviert werden.
 - Der CSV-Export enthält die Felder in der Reihenfolge Fahrzeug, Datum, KM-Stand, Kategorie, Händler, Vorgang, Betrag, Zusatzinfo.
 
+## Repository-Struktur für HACS / Marketplace
+
+- `hacs.json` enthält die HACS-Metadaten.
+- `custom_components/autodaten` enthält die vollständige Integration.
+- `custom_components/autodaten/brand` enthält die Icon-Dateien.
+- `custom_components/autodaten/www` enthält die Lovelace-Cards.
+- Pro Repository wird nur eine Integration verwaltet.
+
 ## Tests
 
 Die Tests der SQLite-Schicht verwenden nur die Python-Standardbibliothek:
@@ -67,5 +82,5 @@ python3 -m unittest discover -s tests -v
 Die JavaScript-Dateien können zusätzlich syntaktisch geprüft werden:
 
 ```bash
-for file in www/autodaten/*.js; do node --check "$file"; done
+for file in custom_components/autodaten/www/*.js; do node --check "$file"; done
 ```
