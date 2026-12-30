@@ -25,6 +25,8 @@ COMMANDS = (
     "autodaten/vehicle_delete",
     "autodaten/records_list",
     "autodaten/record_create",
+    "autodaten/record_update",
+    "autodaten/record_delete",
     "autodaten/export_csv",
 )
 
@@ -193,6 +195,56 @@ async def websocket_record_create(
 
 @websocket_command(
     {
+        probatio.Required("type"): "autodaten/record_update",
+        probatio.Required("record_id"): int,
+        probatio.Optional("vehicle_id"): probatio.Any(None, int),
+        probatio.Optional("date"): probatio.Any(None, str),
+        probatio.Optional("odometer"): probatio.Any(None, int, float),
+        probatio.Optional("category"): probatio.Any(None, str),
+        probatio.Optional("dealer"): probatio.Any(None, str),
+        probatio.Optional("description"): probatio.Any(None, str),
+        probatio.Optional("amount"): probatio.Any(None, int, float),
+        probatio.Optional("liters"): probatio.Any(None, int, float),
+        probatio.Optional("notes"): probatio.Any(None, str),
+    }
+)
+@async_response
+async def websocket_record_update(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    store: AutoDatenStore = hass.data[DOMAIN]
+    try:
+        result = await hass.async_add_executor_job(
+            store.update_record, msg["record_id"], msg
+        )
+        connection.send_result(msg["id"], result)
+    except Exception as err:
+        _send_error(connection, msg, err)
+
+
+@websocket_command(
+    {
+        probatio.Required("type"): "autodaten/record_delete",
+        probatio.Required("record_id"): int,
+        probatio.Required("confirm"): bool,
+    }
+)
+@async_response
+async def websocket_record_delete(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    store: AutoDatenStore = hass.data[DOMAIN]
+    try:
+        result = await hass.async_add_executor_job(
+            store.delete_record, msg["record_id"], msg["confirm"]
+        )
+        connection.send_result(msg["id"], result)
+    except Exception as err:
+        _send_error(connection, msg, err)
+
+
+@websocket_command(
+    {
         probatio.Required("type"): "autodaten/export_csv",
         probatio.Optional("vehicle_id"): probatio.Any(None, int),
         probatio.Optional("category"): probatio.Any(None, str),
@@ -234,6 +286,8 @@ def async_register_autodaten_commands(
         websocket_vehicle_delete,
         websocket_records_list,
         websocket_record_create,
+        websocket_record_update,
+        websocket_record_delete,
         websocket_export_csv,
     ):
         async_register_command(hass, handler)

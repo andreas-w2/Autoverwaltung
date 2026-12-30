@@ -333,7 +333,8 @@ class AutoDatenStatistikCard extends HTMLElement {
 
   _render() {
     if (!this._hass) return;
-    const title = this._config?.title || t(this._hass, "statistics_title");
+    const translatedTitle = t(this._hass, "statistics_title");
+    const title = this._config?.title || (translatedTitle === "statistics_title" ? "Statistiken" : translatedTitle);
     const statusClass = this._status.error ? "autodaten-status autodaten-status-error" : "autodaten-status";
     this.innerHTML = `
       <style>${cardStyles}${statisticsStyles}</style>

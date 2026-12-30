@@ -18,6 +18,30 @@ import {
   visibleVehicles,
 } from "./autodaten-common.js";
 
+const pencilIcon = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 5l4 4"/></svg>`;
+const trashIcon = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg>`;
+
+const sortColumns = [
+  { key: "date", label: "date" },
+  { key: "odometer", label: "odometer" },
+  { key: "category", label: "category" },
+  { key: "dealer", label: "dealer" },
+  { key: "description", label: "description" },
+  { key: "amount", label: "amount_eur" },
+  { key: "liters", label: "liters" },
+  { key: "liter_price", label: "liter_price" },
+  { key: "notes", label: "notes" },
+];
+
+const recordStyles = `
+  .autodaten-sort-button { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: inherit; text-align: left; cursor: pointer; }
+  .autodaten-sort-arrow { display: inline-block; margin-left: 4px; font-size: 11px; }
+  .autodaten-row-actions { white-space: nowrap; }
+  .autodaten-icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding: 4px; border: 0; border-radius: 4px; background: transparent; color: var(--primary-color, #03a9f4); cursor: pointer; }
+  .autodaten-icon-button:hover { background: var(--secondary-background-color, #eee); }
+  .autodaten-delete-record { color: var(--error-color, #b00020); }
+`;
+
 class AutoDatenVorgangecard extends HTMLElement {
   constructor() {
     super();
@@ -25,6 +49,8 @@ class AutoDatenVorgangecard extends HTMLElement {
     this._records = [];
     this._filters = { vehicle_id: "", category: "", include_archived: false };
     this._showArchived = false;
+    this._sort = { key: "date", direction: "desc" };
+    this._editingRecordId = null;
     this._status = { message: "", error: false };
     this._onUpdated = this._onUpdated.bind(this);
   }
@@ -131,7 +157,7 @@ class AutoDatenVorgangecard extends HTMLElement {
     const title = this._config?.title || t(this._hass, "records_title");
     const statusClass = this._status.error ? "autodaten-status autodaten-status-error" : "autodaten-status";
     this.innerHTML = `
-      <style>${cardStyles}</style>
+      <style>${cardStyles}${recordStyles}</style>
       <div class="autodaten-card">
         <div class="autodaten-header">
           <h2>${escapeHtml(title)}</h2>
@@ -175,7 +201,8 @@ class AutoDatenVorgangecard extends HTMLElement {
             <input id="autodaten-record-notes" name="notes" type="text">
           </div>
           <div class="autodaten-actions">
-            <button class="autodaten-primary" type="submit">${escapeHtml(t(this._hass, "add_record"))}</button>
+            <button id="autodaten-record-submit" class="autodaten-primary" type="submit">${escapeHtml(t(this._hass, "add_record"))}</button>
+            <button id="autodaten-cancel-edit" class="autodaten-secondary" type="button" hidden>${escapeHtml(t(this._hass, "cancel"))}</button>
           </div>
         </form>
         <div class="autodaten-filters">
@@ -204,6 +231,7 @@ class AutoDatenVorgangecard extends HTMLElement {
       event.preventDefault();
       this._save();
     });
+    this.querySelector("#autodaten-cancel-edit")?.addEventListener("click", () => this._resetForm());
     this.querySelector("#autodaten-export")?.addEventListener("click", () => this._export());
     this.querySelector("#autodaten-show-archived")?.addEventListener("change", (event) => {
       this._showArchived = event.target.checked;
@@ -221,14 +249,46 @@ class AutoDatenVorgangecard extends HTMLElement {
     });
   }
 
+  _sortHeader(key, label) {
+    const active = this._sort.key === key;
+    const arrow = active ? (this._sort.direction === "asc" ? "▲" : "▼") : "↕";
+    return `<th><button type="button" class="autodaten-sort-button" data-sort="${key}">${escapeHtml(label)} <span class="autodaten-sort-arrow" aria-hidden="true">${arrow}</span></button></th>`;
+  }
+
+  _sortedRecords() {
+    const { key, direction } = this._sort;
+    const isEmpty = (value) => value === null || value === undefined || value === "";
+    return [...this._records].sort((a, b) => {
+      const aValue = key === "category" ? categoryLabel(this._hass, a[key]) : a[key];
+      const bValue = key === "category" ? categoryLabel(this._hass, b[key]) : b[key];
+      if (isEmpty(aValue) && isEmpty(bValue)) return 0;
+      if (isEmpty(aValue)) return 1;
+      if (isEmpty(bValue)) return -1;
+      const comparison = typeof aValue === "number" && typeof bValue === "number"
+        ? aValue - bValue
+        : String(aValue).localeCompare(String(bValue), undefined, { numeric: true, sensitivity: "base" });
+      return direction === "asc" ? comparison : -comparison;
+    });
+  }
+
+  _changeSort(key) {
+    if (this._sort.key === key) {
+      this._sort.direction = this._sort.direction === "asc" ? "desc" : "asc";
+    } else {
+      this._sort = { key, direction: "asc" };
+    }
+    this._renderRecords();
+  }
+
   _renderRecords() {
     const container = this.querySelector("#autodaten-records");
     if (!container) return;
-    if (this._records.length === 0) {
+    const records = this._sortedRecords();
+    if (records.length === 0) {
       container.innerHTML = `<div class="autodaten-empty">${escapeHtml(t(this._hass, "no_records"))}</div>`;
       return;
     }
-    const rows = this._records.map((record) => `
+    const rows = records.map((record) => `
       <tr>
         <td>${escapeHtml(displayValue(record.date))}<span class="autodaten-record-vehicle">${escapeHtml(record.vehicle_label)}</span></td>
         <td>${escapeHtml(displayValue(record.odometer))}</td>
@@ -239,24 +299,75 @@ class AutoDatenVorgangecard extends HTMLElement {
         <td>${escapeHtml(displayValue(record.liters))}</td>
         <td>${escapeHtml(formatCurrency(this._hass, record.liter_price))}</td>
         <td>${escapeHtml(displayValue(record.notes))}</td>
+        <td class="autodaten-row-actions">
+          <button type="button" class="autodaten-icon-button autodaten-edit-record" data-record-action="edit" data-record-id="${record.id}" title="${escapeHtml(t(this._hass, "edit"))}" aria-label="${escapeHtml(t(this._hass, "edit"))}">${pencilIcon}</button>
+          <button type="button" class="autodaten-icon-button autodaten-delete-record" data-record-action="delete" data-record-id="${record.id}" title="${escapeHtml(t(this._hass, "delete"))}" aria-label="${escapeHtml(t(this._hass, "delete"))}">${trashIcon}</button>
+        </td>
       </tr>`).join("");
+    const headers = sortColumns.map((column) => this._sortHeader(column.key, t(this._hass, column.label))).join("");
     container.innerHTML = `
       <div class="autodaten-table-wrap">
         <table class="autodaten-table">
-          <thead><tr>
-            <th>${escapeHtml(t(this._hass, "date"))}</th>
-            <th>${escapeHtml(t(this._hass, "odometer"))}</th>
-            <th>${escapeHtml(t(this._hass, "category"))}</th>
-            <th>${escapeHtml(t(this._hass, "dealer"))}</th>
-            <th>${escapeHtml(t(this._hass, "description"))}</th>
-            <th>${escapeHtml(t(this._hass, "amount_eur"))}</th>
-            <th>${escapeHtml(t(this._hass, "liters"))}</th>
-            <th>${escapeHtml(t(this._hass, "liter_price"))}</th>
-            <th>${escapeHtml(t(this._hass, "notes"))}</th>
-          </tr></thead>
+          <thead><tr>${headers}<th>${escapeHtml(t(this._hass, "actions"))}</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>`;
+    this._bindRecordActions();
+  }
+
+  _bindRecordActions() {
+    this.querySelectorAll("[data-sort]").forEach((button) => {
+      button.addEventListener("click", () => this._changeSort(button.dataset.sort));
+    });
+    this.querySelectorAll("[data-record-action]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const record = this._records.find((item) => String(item.id) === button.dataset.recordId);
+        if (!record) return;
+        if (button.dataset.recordAction === "edit") {
+          this._editRecord(record);
+        } else {
+          this._deleteRecord(record);
+        }
+      });
+    });
+  }
+
+  _editRecord(record) {
+    this._editingRecordId = record.id;
+    const form = this.querySelector("#autodaten-record-form");
+    const values = {
+      vehicle_id: record.vehicle_id,
+      date: record.date,
+      odometer: record.odometer,
+      category: record.category,
+      dealer: record.dealer,
+      description: record.description,
+      amount: record.amount,
+      liters: record.liters,
+      notes: record.notes,
+    };
+    for (const [name, value] of Object.entries(values)) {
+      const element = form.elements.namedItem(name);
+      if (element) element.value = value ?? "";
+    }
+    const submit = this.querySelector("#autodaten-record-submit");
+    if (submit) submit.textContent = t(this._hass, "save");
+    const cancel = this.querySelector("#autodaten-cancel-edit");
+    if (cancel) cancel.hidden = false;
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  _resetForm() {
+    this._editingRecordId = null;
+    const form = this.querySelector("#autodaten-record-form");
+    if (form) {
+      form.reset();
+      form.elements.namedItem("date").value = today();
+    }
+    const submit = this.querySelector("#autodaten-record-submit");
+    if (submit) submit.textContent = t(this._hass, "add_record");
+    const cancel = this.querySelector("#autodaten-cancel-edit");
+    if (cancel) cancel.hidden = true;
   }
 
   _formData() {
@@ -277,12 +388,40 @@ class AutoDatenVorgangecard extends HTMLElement {
   }
 
   async _save() {
+    const editingId = this._editingRecordId;
+    const payload = this._formData();
+    try {
+      if (editingId) {
+        await this._hass.callWS({
+          type: "autodaten/record_update",
+          record_id: editingId,
+          ...payload,
+        });
+      } else {
+        await this._hass.callWS({
+          type: "autodaten/record_create",
+          ...payload,
+        });
+      }
+      this._editingRecordId = null;
+      this._showStatus(t(this._hass, "saved"));
+      notifyUpdated(this);
+      await this._load();
+    } catch (error) {
+      this._showStatus(errorMessage(this._hass, error), true);
+    }
+  }
+
+  async _deleteRecord(record) {
+    if (!window.confirm(t(this._hass, "confirm_delete_record"))) return;
     try {
       await this._hass.callWS({
-        type: "autodaten/record_create",
-        ...this._formData(),
+        type: "autodaten/record_delete",
+        record_id: record.id,
+        confirm: true,
       });
-      this._showStatus(t(this._hass, "saved"));
+      if (this._editingRecordId === record.id) this._resetForm();
+      this._showStatus(t(this._hass, "deleted_record"));
       notifyUpdated(this);
       await this._load();
     } catch (error) {
@@ -320,5 +459,5 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "autodaten-vorgangecard",
   name: "Autodaten: Vorgänge",
-  description: "Erfassung, Filter und CSV-Export der Vorgänge",
+  description: "Erfassung, Filter, Sortierung, Bearbeitung und CSV-Export der Vorgänge",
 });

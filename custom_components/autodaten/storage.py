@@ -206,17 +206,30 @@ class AutoDatenStore:
             values["archived"] = int(self._archived(data.get("archived")))
         return values
 
-    def _record_values(self, data: dict[str, Any]) -> dict[str, Any]:
-        values: dict[str, Any] = {
-            "vehicle_id": self._identifier(data.get("vehicle_id"), "vehicle_id")
-        }
-        values["date"] = self._date(data.get("date"), "date")
-        values["odometer"] = self._number(data.get("odometer"), "odometer")
-        values["category"] = self._category(data.get("category"))
+    def _record_values(
+        self, data: dict[str, Any], partial: bool = False
+    ) -> dict[str, Any]:
+        values: dict[str, Any] = {}
+
+        def include(field: str) -> bool:
+            return not partial or field in data
+
+        if include("vehicle_id"):
+            values["vehicle_id"] = self._identifier(
+                data.get("vehicle_id"), "vehicle_id"
+            )
+        if include("date"):
+            values["date"] = self._date(data.get("date"), "date")
+        if include("odometer"):
+            values["odometer"] = self._number(data.get("odometer"), "odometer")
+        if include("category"):
+            values["category"] = self._category(data.get("category"))
         for field in RECORD_TEXT_FIELDS:
-            values[field] = self._text(data.get(field), field)
+            if include(field):
+                values[field] = self._text(data.get(field), field)
         for field in RECORD_NUMBER_FIELDS:
-            values[field] = self._number(data.get(field), field)
+            if include(field):
+                values[field] = self._number(data.get(field), field)
         return values
 
     @staticmethod
@@ -436,6 +449,33 @@ class AutoDatenStore:
                 ),
             )
             return self._record_dict(self._get_record(connection, cursor.lastrowid))
+
+    def update_record(
+        self, record_id: int, data: dict[str, Any]
+    ) -> dict[str, Any]:
+        record_id = self._identifier(record_id, "record_id")
+        values = self._record_values(data, partial=True)
+        with self._connect() as connection:
+            self._get_record(connection, record_id)
+            if values.get("vehicle_id") is not None:
+                self._get_vehicle(connection, values["vehicle_id"])
+            if values:
+                values["updated_at"] = self._now()
+                assignments = ", ".join(f"{field} = ?" for field in values)
+                connection.execute(
+                    f"UPDATE records SET {assignments} WHERE id = ?",
+                    (*values.values(), record_id),
+                )
+            return self._record_dict(self._get_record(connection, record_id))
+
+    def delete_record(self, record_id: int, confirm: bool = False) -> dict[str, Any]:
+        if confirm is not True:
+            raise ValueError("confirmation_required")
+        record_id = self._identifier(record_id, "record_id")
+        with self._connect() as connection:
+            self._get_record(connection, record_id)
+            connection.execute("DELETE FROM records WHERE id = ?", (record_id,))
+            return {"id": record_id, "action": "deleted"}
 
     def export_csv(
         self, vehicle_id: Any = None, category: Any = None, include_archived: bool = False

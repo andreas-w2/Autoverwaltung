@@ -186,6 +186,38 @@ class AutoDatenStoreTest(unittest.TestCase):
         self.assertIn("Liter,Literpreis (EUR)", csv_content)
         self.assertIn("40.0,2.0", csv_content)
 
+    def test_record_update_and_delete(self) -> None:
+        vehicle = self.store.create_vehicle({"license_plate": "TEST-123"})
+        record = self.store.create_record(
+            {
+                "vehicle_id": vehicle["id"],
+                "date": "2025-01-03",
+                "description": "Alt",
+                "amount": 100,
+                "liters": 50,
+            }
+        )
+        updated = self.store.update_record(
+            record["id"], {"description": "Neu", "amount": 120, "liters": 40}
+        )
+        self.assertEqual(updated["description"], "Neu")
+        self.assertEqual(updated["amount"], 120)
+        self.assertEqual(updated["liter_price"], 3)
+        self.assertEqual(updated["date"], "2025-01-03")
+
+        updated = self.store.update_record(record["id"], {"notes": "Notiz"})
+        self.assertEqual(updated["notes"], "Notiz")
+        self.assertEqual(updated["description"], "Neu")
+        self.assertEqual(updated["amount"], 120)
+
+        with self.assertRaises(ValueError):
+            self.store.delete_record(record["id"], confirm=False)
+        result = self.store.delete_record(record["id"], confirm=True)
+        self.assertEqual(result["action"], "deleted")
+        self.assertEqual(self.store.list_records(include_archived=True), [])
+        with self.assertRaises(LookupError):
+            self.store.update_record(record["id"], {"description": "Fehlt"})
+
     def test_validation_and_persistence(self) -> None:
         vehicle = self.store.create_vehicle({"license_plate": "TEST-123"})
         with self.assertRaises(ValueError):
