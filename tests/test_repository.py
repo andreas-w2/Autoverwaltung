@@ -17,7 +17,7 @@ class RepositoryStructureTest(unittest.TestCase):
         manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(hacs["name"], "Autodaten")
         self.assertEqual(manifest["domain"], "autodaten")
-        self.assertEqual(manifest["version"], "1.3.0")
+        self.assertEqual(manifest["version"], "1.4.0")
         self.assertTrue(manifest["codeowners"])
         self.assertTrue(
             {"frontend", "http", "websocket_api"}.issubset(manifest["dependencies"])
@@ -32,6 +32,7 @@ class RepositoryStructureTest(unittest.TestCase):
             "autodaten-common.js",
             "autodaten-fahrzeuge-card.js",
             "autodaten-vorgangecard.js",
+            "autodaten-statistik-card.js",
         ):
             self.assertTrue((INTEGRATION / "www" / filename).is_file())
         self.assertFalse((ROOT / "www").exists())
@@ -56,6 +57,17 @@ class RepositoryStructureTest(unittest.TestCase):
         websocket = (INTEGRATION / "websocket_api.py").read_text(encoding="utf-8")
         self.assertIn("include_archived", websocket)
 
+    def test_statistics_card_is_registered(self) -> None:
+        init = (INTEGRATION / "__init__.py").read_text(encoding="utf-8")
+        card = (INTEGRATION / "www" / "autodaten-statistik-card.js").read_text(encoding="utf-8")
+        self.assertIn("autodaten-statistik-card.js", init)
+        self.assertIn("getGridOptions", card)
+        self.assertIn("period_from", card)
+        self.assertIn("period_to", card)
+        self.assertIn("chart_bar", card)
+        self.assertIn("chart_line", card)
+        self.assertIn("chart_pie", card)
+
     def test_zip_contains_installable_integration(self) -> None:
         with ZipFile(ROOT / "dist" / "autodaten.zip") as archive:
             self.assertIsNone(archive.testzip())
@@ -63,6 +75,7 @@ class RepositoryStructureTest(unittest.TestCase):
             self.assertIn("custom_components/autodaten/manifest.json", names)
             self.assertIn("custom_components/autodaten/brand/icon.png", names)
             self.assertIn("custom_components/autodaten/www/autodaten-common.js", names)
+            self.assertIn("custom_components/autodaten/www/autodaten-statistik-card.js", names)
             self.assertFalse(any(name.startswith("www/") for name in names))
             self.assertFalse(any(name.endswith("strings.json") for name in names))
 
