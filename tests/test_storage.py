@@ -96,7 +96,7 @@ class AutoDatenStoreTest(unittest.TestCase):
 
         csv_content = self.store.export_csv(vehicle_id=first["id"])
         self.assertTrue(csv_content.startswith("\ufeff"))
-        self.assertIn("Fahrzeug,Datum,KM-Stand,Kategorie,Händler,Vorgang,Betrag,Zusatzinfo", csv_content)
+        self.assertIn("Fahrzeug,Datum,KM-Stand,Kategorie,Händler,Vorgang,Betrag (EUR),Zusatzinfo", csv_content)
         self.assertIn("ERST-1", csv_content)
         self.assertIn("Ölwechsel", csv_content)
         self.assertNotIn("ZWEIT-2", csv_content)

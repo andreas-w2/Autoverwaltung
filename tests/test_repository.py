@@ -17,7 +17,7 @@ class RepositoryStructureTest(unittest.TestCase):
         manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(hacs["name"], "Autodaten")
         self.assertEqual(manifest["domain"], "autodaten")
-        self.assertEqual(manifest["version"], "1.1.0")
+        self.assertEqual(manifest["version"], "1.2.0")
         self.assertTrue(manifest["codeowners"])
         self.assertTrue(
             {"frontend", "http", "websocket_api"}.issubset(manifest["dependencies"])
@@ -38,6 +38,19 @@ class RepositoryStructureTest(unittest.TestCase):
         init = (INTEGRATION / "__init__.py").read_text(encoding="utf-8")
         self.assertIn("async_register_static_paths", init)
         self.assertIn("add_extra_js_url", init)
+
+    def test_frontend_currency_archived_and_full_width(self) -> None:
+        common = (INTEGRATION / "www" / "autodaten-common.js").read_text(encoding="utf-8")
+        vehicles = (INTEGRATION / "www" / "autodaten-fahrzeuge-card.js").read_text(encoding="utf-8")
+        records = (INTEGRATION / "www" / "autodaten-vorgangecard.js").read_text(encoding="utf-8")
+        self.assertIn('currency: "EUR"', common)
+        self.assertIn('columns: "full"', common)
+        self.assertIn("visibleVehicles", common)
+        for card in (vehicles, records):
+            self.assertIn("getGridOptions", card)
+            self.assertIn("fullWidthGridOptions", card)
+            self.assertIn("show_archived", card)
+        self.assertIn("formatCurrency(this._hass, record.amount)", records)
 
     def test_zip_contains_installable_integration(self) -> None:
         with ZipFile(ROOT / "dist" / "autodaten.zip") as archive:

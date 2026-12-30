@@ -14,6 +14,9 @@ Autodaten ist eine HomeAssistant-Integration zur Verwaltung mehrerer Kraftfahrze
 - CSV-Download mit denselben Filtern
 - Deutsch und Englisch; die Übersetzungen sind für weitere Sprachen vorbereitet
 - Alle Fachfelder sind optional
+- Beträge werden als Euro-Währung angezeigt
+- Archivierte Fahrzeuge werden nur nach ausdrücklich aktiviertem Schalter angezeigt
+- Beide Cards unterstützen die volle Dashboard-Breite
 - Automatisch geladene Lovelace-Cards ohne separates `www`-Verzeichnis
 
 ## Installation über HACS / Marketplace
@@ -60,8 +63,8 @@ Die Karte **Fahrzeuge** dient der Verwaltung und Auswahl der Fahrzeuge. Die Kart
 - Es gibt keinen automatisierten Löschjob.
 - Das Löschen eines Fahrzeugs ohne Vorgänge entfernt es nach Bestätigung.
 - Das Löschen eines Fahrzeugs mit Vorgängen archiviert es nach Bestätigung; die Vorgänge bleiben erhalten.
-- Archivierte Fahrzeuge sind im Dropdown mit dem Status **Archiviert** gekennzeichnet und können über das Formular reaktiviert werden.
-- Der CSV-Export enthält die Felder in der Reihenfolge Fahrzeug, Datum, KM-Stand, Kategorie, Händler, Vorgang, Betrag, Zusatzinfo.
+- Archivierte Fahrzeuge sind standardmäßig in den Fahrzeug-Dropdowns ausgeblendet und nur über **Archivierte anzeigen** sichtbar; sie können über das Formular reaktiviert werden.
+- Der CSV-Export enthält die Felder in der Reihenfolge Fahrzeug, Datum, KM-Stand, Kategorie, Händler, Vorgang, Betrag (EUR), Zusatzinfo.
 
 ## Repository-Struktur für HACS / Marketplace
 

@@ -51,6 +51,7 @@ const translations = {
     fin: "FIN",
     fuel: "Kraftstoff",
     archived: "Archiviert",
+    show_archived: "Archivierte anzeigen",
     date: "Datum",
     odometer: "KM-Stand",
     category: "Kategorie",
@@ -58,6 +59,7 @@ const translations = {
     dealer: "Händler",
     description: "Vorgang",
     amount: "Betrag",
+    amount_eur: "Betrag (EUR)",
     notes: "Zusatzinfo",
     vehicle: "Fahrzeug",
     records: "Vorgänge",
@@ -108,6 +110,7 @@ const translations = {
     fin: "VIN",
     fuel: "Fuel",
     archived: "Archived",
+    show_archived: "Show archived",
     date: "Date",
     odometer: "Odometer",
     category: "Category",
@@ -115,6 +118,7 @@ const translations = {
     dealer: "Dealer",
     description: "Transaction",
     amount: "Amount",
+    amount_eur: "Amount (EUR)",
     notes: "Additional info",
     vehicle: "Vehicle",
     records: "Transactions",
@@ -171,6 +175,24 @@ export function vehicleLabel(vehicle) {
 export function vehicleDisplayLabel(hass, vehicle) {
   const label = vehicleLabel(vehicle);
   return vehicle.archived ? `${label} (${t(hass, "archived")})` : label;
+}
+
+export function visibleVehicles(vehicles, showArchived) {
+  return vehicles.filter((vehicle) => showArchived || !vehicle.archived);
+}
+
+export function formatCurrency(hass, value) {
+  if (value === null || value === undefined || value === "") return "";
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return String(value);
+  return new Intl.NumberFormat(language(hass), {
+    style: "currency",
+    currency: "EUR",
+  }).format(amount);
+}
+
+export function fullWidthGridOptions() {
+  return { columns: "full", rows: "auto" };
 }
 
 export function escapeHtml(value) {
@@ -234,7 +256,7 @@ export function downloadCsv(filename, content, contentType) {
 }
 
 export const cardStyles = `
-  .autodaten-card { display: block; }
+  .autodaten-card { display: block; width: 100%; }
   .autodaten-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
   .autodaten-header h2 { margin: 0; font-size: 20px; font-weight: 500; }
   .autodaten-toolbar, .autodaten-actions, .autodaten-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }

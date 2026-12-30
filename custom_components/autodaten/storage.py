@@ -432,7 +432,7 @@ class AutoDatenStore:
                 "Kategorie",
                 "Händler",
                 "Vorgang",
-                "Betrag",
+                "Betrag (EUR)",
                 "Zusatzinfo",
             ]
         )
