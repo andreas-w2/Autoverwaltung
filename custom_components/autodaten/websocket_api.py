@@ -74,6 +74,7 @@ async def websocket_vehicles_list(
         probatio.Optional("model_year"): probatio.Any(None, int),
         probatio.Optional("fin"): probatio.Any(None, str),
         probatio.Optional("fuel"): probatio.Any(None, str),
+        probatio.Optional("image"): probatio.Any(None, str),
         probatio.Optional("archived"): bool,
     }
 )
@@ -104,6 +105,7 @@ async def websocket_vehicle_create(
         probatio.Optional("model_year"): probatio.Any(None, int),
         probatio.Optional("fin"): probatio.Any(None, str),
         probatio.Optional("fuel"): probatio.Any(None, str),
+        probatio.Optional("image"): probatio.Any(None, str),
         probatio.Optional("archived"): bool,
     }
 )
@@ -126,6 +128,7 @@ async def websocket_vehicle_update(
         probatio.Required("type"): "autodaten/vehicle_delete",
         probatio.Required("vehicle_id"): int,
         probatio.Required("confirm"): bool,
+        probatio.Optional("delete_records"): bool,
     }
 )
 @async_response
@@ -135,7 +138,10 @@ async def websocket_vehicle_delete(
     store: AutoDatenStore = hass.data[DOMAIN]
     try:
         result = await hass.async_add_executor_job(
-            store.delete_vehicle, msg["vehicle_id"], msg["confirm"]
+            store.delete_vehicle,
+            msg["vehicle_id"],
+            msg["confirm"],
+            msg.get("delete_records", False),
         )
         connection.send_result(msg["id"], result)
     except Exception as err:

@@ -7,7 +7,8 @@ import {
   errorMessage,
   escapeHtml,
   formatCurrency,
-  fullWidthGridOptions,
+  applyCardConfig,
+  cardGridOptions,
   loadRecords,
   loadVehicles,
   notifyUpdated,
@@ -61,6 +62,7 @@ class AutoDatenVorgangecard extends HTMLElement {
 
   setConfig(config) {
     this._config = config || {};
+    applyCardConfig(this, this._config);
   }
 
   set hass(hass) {
@@ -73,7 +75,7 @@ class AutoDatenVorgangecard extends HTMLElement {
 
   connectedCallback() {
     this.style.display = "block";
-    this.style.width = "100%";
+    applyCardConfig(this, this._config);
     window.addEventListener("autodaten-updated", this._onUpdated);
   }
 
@@ -86,7 +88,7 @@ class AutoDatenVorgangecard extends HTMLElement {
   }
 
   getGridOptions() {
-    return fullWidthGridOptions();
+    return cardGridOptions(this._config);
   }
 
   _onUpdated(event) {

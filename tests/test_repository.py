@@ -17,7 +17,7 @@ class RepositoryStructureTest(unittest.TestCase):
         manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(hacs["name"], "Autodaten")
         self.assertEqual(manifest["domain"], "autodaten")
-        self.assertEqual(manifest["version"], "1.6.0")
+        self.assertEqual(manifest["version"], "1.7.0")
         self.assertTrue(manifest["codeowners"])
         self.assertTrue(
             {"frontend", "http", "websocket_api"}.issubset(manifest["dependencies"])
@@ -49,13 +49,34 @@ class RepositoryStructureTest(unittest.TestCase):
         self.assertIn("visibleVehicles", common)
         for card in (vehicles, records):
             self.assertIn("getGridOptions", card)
-            self.assertIn("fullWidthGridOptions", card)
+            self.assertIn("cardGridOptions", card)
             self.assertIn("show_archived", card)
         self.assertIn("formatCurrency(this._hass, record.amount)", records)
         self.assertIn("include_archived", common)
         self.assertIn("include_archived", records)
         websocket = (INTEGRATION / "websocket_api.py").read_text(encoding="utf-8")
         self.assertIn("include_archived", websocket)
+
+    def test_card_configuration_and_vehicle_image(self) -> None:
+        common = (INTEGRATION / "www" / "autodaten-common.js").read_text(encoding="utf-8")
+        self.assertIn("applyCardConfig", common)
+        self.assertIn("cardGridOptions", common)
+        self.assertIn("background_color", common)
+        self.assertIn("grid_columns", common)
+        for filename in (
+            "autodaten-fahrzeuge-card.js",
+            "autodaten-vorgangecard.js",
+            "autodaten-statistik-card.js",
+        ):
+            card = (INTEGRATION / "www" / filename).read_text(encoding="utf-8")
+            self.assertIn("applyCardConfig", card)
+            self.assertIn("cardGridOptions", card)
+        vehicle_card = (INTEGRATION / "www" / "autodaten-fahrzeuge-card.js").read_text(encoding="utf-8")
+        self.assertIn("image_upload", vehicle_card)
+        self.assertIn("delete_records", vehicle_card)
+        websocket = (INTEGRATION / "websocket_api.py").read_text(encoding="utf-8")
+        self.assertIn("image", websocket)
+        self.assertIn("delete_records", websocket)
 
     def test_record_admin_features(self) -> None:
         card = (INTEGRATION / "www" / "autodaten-vorgangecard.js").read_text(encoding="utf-8")

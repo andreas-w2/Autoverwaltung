@@ -1,7 +1,8 @@
 import {
   cardStyles,
   escapeHtml,
-  fullWidthGridOptions,
+  applyCardConfig,
+  cardGridOptions,
   inputValue,
   loadVehicles,
   errorMessage,
@@ -24,7 +25,19 @@ const fields = [
   { name: "model_year", label: "model_year", type: "number", step: "1" },
   { name: "fin", label: "fin", type: "text" },
   { name: "fuel", label: "fuel", type: "text" },
+  { name: "image", label: "image", type: "text" },
 ];
+
+const vehicleStyles = `
+  .autodaten-vehicle-image { display: block; max-width: 280px; max-height: 180px; margin: 8px 0 12px; border-radius: 6px; object-fit: cover; }
+`;
+
+function safeImageSource(value) {
+  if (typeof value !== "string" || !value) return "";
+  if (/^https?:\/\//i.test(value) || value.startsWith("/")) return value;
+  if (/^data:image\/(png|jpeg|jpg|gif|webp);base64,/i.test(value)) return value;
+  return "";
+}
 
 class AutoDatenFahrzeugeCard extends HTMLElement {
   constructor() {
@@ -43,6 +56,7 @@ class AutoDatenFahrzeugeCard extends HTMLElement {
 
   setConfig(config) {
     this._config = config || {};
+    applyCardConfig(this, this._config);
   }
 
   set hass(hass) {
@@ -55,7 +69,7 @@ class AutoDatenFahrzeugeCard extends HTMLElement {
 
   connectedCallback() {
     this.style.display = "block";
-    this.style.width = "100%";
+    applyCardConfig(this, this._config);
     window.addEventListener("autodaten-updated", this._onUpdated);
   }
 
@@ -68,7 +82,7 @@ class AutoDatenFahrzeugeCard extends HTMLElement {
   }
 
   getGridOptions() {
-    return fullWidthGridOptions();
+    return cardGridOptions(this._config);
   }
 
   _onUpdated(event) {
@@ -126,8 +140,11 @@ class AutoDatenFahrzeugeCard extends HTMLElement {
       </div>`).join("");
     const title = this._config?.title || t(this._hass, "vehicles_title");
     const statusClass = this._status.error ? "autodaten-status autodaten-status-error" : "autodaten-status";
+    const deleteButtons = selected ? `
+      <button class="autodaten-danger" id="autodaten-delete-vehicle" type="button">${escapeHtml(t(this._hass, "delete"))}</button>
+      ${selected.record_count > 0 ? `<button class="autodaten-danger" id="autodaten-delete-vehicle-records" type="button">${escapeHtml(t(this._hass, "delete_with_records"))}</button>` : ""}` : "";
     this.innerHTML = `
-      <style>${cardStyles}</style>
+      <style>${cardStyles}${vehicleStyles}</style>
       <div class="autodaten-card">
         <div class="autodaten-header"><h2>${escapeHtml(title)}</h2></div>
         <div class="autodaten-toolbar">
@@ -141,8 +158,13 @@ class AutoDatenFahrzeugeCard extends HTMLElement {
           </label>
         </div>
         ${this._visibleVehicles().length === 0 ? `<div class="autodaten-empty">${escapeHtml(t(this._hass, "no_vehicles"))}</div>` : ""}
+        <img id="autodaten-vehicle-preview" class="autodaten-vehicle-image" ${safeImageSource(values.image) ? `src="${escapeHtml(safeImageSource(values.image))}"` : "hidden"} alt="${escapeHtml(selected ? vehicleDisplayLabel(this._hass, selected) : t(this._hass, "vehicle"))}">
         <form id="autodaten-vehicle-form" class="autodaten-form">
           ${formFields}
+          <div class="autodaten-field">
+            <label for="autodaten-image-upload">${escapeHtml(t(this._hass, "image_upload"))}</label>
+            <input id="autodaten-image-upload" type="file" accept="image/png,image/jpeg,image/gif,image/webp">
+          </div>
           <div class="autodaten-field">
             <label class="autodaten-checkbox">
               <input name="archived" type="checkbox" ${values.archived ? "checked" : ""}>
@@ -151,7 +173,7 @@ class AutoDatenFahrzeugeCard extends HTMLElement {
           </div>
           <div class="autodaten-actions">
             <button class="autodaten-primary" type="submit">${escapeHtml(t(this._hass, "save"))}</button>
-            ${selected ? `<button class="autodaten-danger" id="autodaten-delete-vehicle" type="button">${escapeHtml(t(this._hass, "delete"))}</button>` : ""}
+            ${deleteButtons}
           </div>
         </form>
         <div class="${statusClass}" role="status">${escapeHtml(this._status.message)}</div>
@@ -175,6 +197,40 @@ class AutoDatenFahrzeugeCard extends HTMLElement {
       this._save();
     });
     this.querySelector("#autodaten-delete-vehicle")?.addEventListener("click", () => this._delete());
+    this.querySelector("#autodaten-delete-vehicle-records")?.addEventListener("click", () => this._delete(true));
+    this.querySelector('[name="image"]')?.addEventListener("input", (event) => this._updateVehiclePreview(event.target.value));
+    this.querySelector("#autodaten-image-upload")?.addEventListener("change", (event) => this._uploadImage(event));
+  }
+
+  _updateVehiclePreview(source) {
+    const preview = this.querySelector("#autodaten-vehicle-preview");
+    if (!preview) return;
+    const safeSource = safeImageSource(source);
+    if (safeSource) {
+      preview.src = safeSource;
+      preview.hidden = false;
+    } else {
+      preview.hidden = true;
+      preview.removeAttribute("src");
+    }
+  }
+
+  _uploadImage(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      this._showStatus(t(this._hass, "image_too_large"), true);
+      event.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const input = this.querySelector('[name="image"]');
+      if (input) input.value = reader.result;
+      this._updateVehiclePreview(reader.result);
+    };
+    reader.onerror = () => this._showStatus(t(this._hass, "error"), true);
+    reader.readAsDataURL(file);
   }
 
   _formData() {
@@ -206,21 +262,29 @@ class AutoDatenFahrzeugeCard extends HTMLElement {
     }
   }
 
-  async _delete() {
+  async _delete(deleteRecords = false) {
     const selected = this._selectedVehicle();
     if (!selected) return;
-    const message = selected.record_count > 0
-      ? t(this._hass, "confirm_delete_with_records")
-      : t(this._hass, "confirm_delete");
+    const message = deleteRecords
+      ? t(this._hass, "confirm_delete_records_final")
+      : selected.record_count > 0
+        ? t(this._hass, "confirm_delete_with_records")
+        : t(this._hass, "confirm_delete");
     if (!window.confirm(message)) return;
     try {
       const result = await this._hass.callWS({
         type: "autodaten/vehicle_delete",
         vehicle_id: selected.id,
         confirm: true,
+        delete_records: deleteRecords,
       });
       this._selectedId = "new";
-      this._showStatus(t(this._hass, result.action === "archived" ? "archived_vehicle" : "deleted"));
+      const statusKey = result.action === "archived"
+        ? "archived_vehicle"
+        : result.action === "deleted_with_records"
+          ? "deleted_with_records"
+          : "deleted";
+      this._showStatus(t(this._hass, statusKey));
       notifyUpdated(this);
       await this._load();
     } catch (error) {

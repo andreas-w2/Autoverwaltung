@@ -186,6 +186,27 @@ class AutoDatenStoreTest(unittest.TestCase):
         self.assertIn("Liter,Literpreis (EUR)", csv_content)
         self.assertIn("40.0,2.0", csv_content)
 
+    def test_vehicle_image_and_delete_with_records(self) -> None:
+        vehicle = self.store.create_vehicle(
+            {"license_plate": "BILD-1", "image": "https://example.com/car.jpg"}
+        )
+        self.assertEqual(vehicle["image"], "https://example.com/car.jpg")
+        updated = self.store.update_vehicle(
+            vehicle["id"], {"image": "data:image/png;base64,AA=="}
+        )
+        self.assertEqual(updated["image"], "data:image/png;base64,AA==")
+        self.store.create_record({"vehicle_id": vehicle["id"], "description": "Fahrt"})
+
+        result = self.store.delete_vehicle(
+            vehicle["id"], confirm=True, delete_records=True
+        )
+        self.assertEqual(result["action"], "deleted_with_records")
+        self.assertEqual(result["record_count"], 1)
+        self.assertNotIn(
+            vehicle["id"], [item["id"] for item in self.store.list_vehicles()]
+        )
+        self.assertEqual(self.store.list_records(include_archived=True), [])
+
     def test_record_update_and_delete(self) -> None:
         vehicle = self.store.create_vehicle({"license_plate": "TEST-123"})
         record = self.store.create_record(

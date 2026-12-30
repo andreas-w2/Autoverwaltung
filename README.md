@@ -2,6 +2,8 @@
 
 Autodaten ist eine HomeAssistant-Integration zur Verwaltung mehrerer Kraftfahrzeuge und ihrer Vorgänge. Die Daten werden lokal in SQLite gespeichert und nicht automatisch gelöscht.
 
+Die **[Anleitung für die Cards](docs/cards.md)** beschreibt Titel, Hintergrundfarbe, Kartenbreite, Fahrzeugbilder und alle Kartefunktionen.
+
 ## Enthaltene Funktionen
 
 - Verwaltung mehrerer Fahrzeuge mit allen genannten optionalen Fahrzeugdaten
@@ -18,7 +20,9 @@ Autodaten ist eine HomeAssistant-Integration zur Verwaltung mehrerer Kraftfahrze
 - Beträge werden als Euro-Währung angezeigt
 - Optionales Liter-Feld mit automatischer Berechnung des Literpreises als `Betrag / Liter`
 - Archivierte Fahrzeuge und ihre Vorgänge werden nur nach ausdrücklich aktiviertem Schalter angezeigt
-- Beide Cards und die Statistik-Card unterstützen die volle Dashboard-Breite
+- Alle drei Cards mit konfigurierbarem Titel, Hintergrundfarbe und Kartenbreite
+- Optionale Fahrzeugbilder per URL oder Upload
+- Optionales endgültiges Löschen von Fahrzeugen einschließlich zugehöriger Vorgänge mit Sicherheitsabfrage
 - Statistik-Card mit Fahrzeug-, Datums-, Kategorie- und Archivfilter sowie Säulen-, Linien- und Tortendiagramm
 - Automatisch geladene Lovelace-Cards ohne separates `www`-Verzeichnis
 
@@ -71,6 +75,7 @@ Die Karte **Fahrzeuge** dient der Verwaltung und Auswahl der Fahrzeuge. Die Kart
 - Einzelne Vorgänge können bearbeitet und nach Bestätigung gelöscht werden.
 - Das Löschen eines Fahrzeugs ohne Vorgänge entfernt es nach Bestätigung.
 - Das Löschen eines Fahrzeugs mit Vorgängen archiviert es nach Bestätigung; die Vorgänge bleiben erhalten.
+- Die separate Aktion „Fahrzeug und Vorgänge löschen“ entfernt Fahrzeug und zugehörige Vorgänge nach ausdrücklicher Sicherheitsabfrage endgültig.
 - Archivierte Fahrzeuge sind standardmäßig in den Fahrzeug-Dropdowns und in der ungefilterten Vorgangsliste ausgeblendet. Über **Archivierte anzeigen** werden sie einschließlich ihrer Vorgänge sichtbar; sie können über das Formular reaktiviert werden.
 - Der CSV-Export berücksichtigt denselben Archivfilter und enthält die Felder in der Reihenfolge Fahrzeug, Datum, KM-Stand, Kategorie, Händler, Vorgang, Betrag (EUR), Liter, Literpreis (EUR), Zusatzinfo.
 
