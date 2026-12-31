@@ -58,8 +58,11 @@ Für eine schmalere Darstellung in der Sections-Ansicht kann beispielsweise `gri
 
 - Der obere Bereich dient zum Anlegen und Bearbeiten von Vorgängen.
 - Ein Klick auf das **Stift-Symbol** lädt den ausgewählten Datensatz in das Formular.
-- **Abbrechen** beendet den Bearbeitungsmodus ohne Speichern.
-- Ein Klick auf das **Papierkorbsymbol** löscht den Datensatz nach einer Sicherheitsabfrage.
+- Ein Klick auf das **Kopiersymbol** lädt dieselben Daten in das Formular, ohne den Originaldatensatz zu verändern. **Speichern** erzeugt dadurch einen neuen Vorgang; **Abbrechen** verwirft die Kopie.
+- **Abbrechen** beendet den Bearbeitungs- oder Kopiermodus ohne Speichern.
+- Jedem Datensatz kann ein Häkchen zur Markierung hinzugefügt werden. Über das Häkchen in der Tabellenüberschrift werden alle sichtbaren Vorgänge markiert.
+- Die Zahl der markierten Vorgänge wird über der Liste angezeigt. **Markierte löschen** löscht alle markierten Datensätze nach einer Sicherheitsabfrage in einem Schritt.
+- Ein Klick auf das **Papierkorbsymbol** löscht den einzelnen Datensatz nach einer Sicherheitsabfrage.
 - Alle Spaltenköpfe sind klickbar und wechseln zwischen aufsteigender und absteigender Sortierung.
 - Leere Werte werden bei der Sortierung immer am Ende angezeigt.
 - Beträge und Literpreise werden in EUR angezeigt.

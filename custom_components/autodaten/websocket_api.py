@@ -27,6 +27,7 @@ COMMANDS = (
     "autodaten/record_create",
     "autodaten/record_update",
     "autodaten/record_delete",
+    "autodaten/records_delete",
     "autodaten/export_csv",
 )
 
@@ -251,6 +252,27 @@ async def websocket_record_delete(
 
 @websocket_command(
     {
+        probatio.Required("type"): "autodaten/records_delete",
+        probatio.Required("record_ids"): [int],
+        probatio.Required("confirm"): bool,
+    }
+)
+@async_response
+async def websocket_records_delete(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    store: AutoDatenStore = hass.data[DOMAIN]
+    try:
+        result = await hass.async_add_executor_job(
+            store.delete_records, msg["record_ids"], msg["confirm"]
+        )
+        connection.send_result(msg["id"], result)
+    except Exception as err:
+        _send_error(connection, msg, err)
+
+
+@websocket_command(
+    {
         probatio.Required("type"): "autodaten/export_csv",
         probatio.Optional("vehicle_id"): probatio.Any(None, int),
         probatio.Optional("category"): probatio.Any(None, str),
@@ -294,6 +316,7 @@ def async_register_autodaten_commands(
         websocket_record_create,
         websocket_record_update,
         websocket_record_delete,
+        websocket_records_delete,
         websocket_export_csv,
     ):
         async_register_command(hass, handler)

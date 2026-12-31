@@ -14,6 +14,8 @@ Die **[Anleitung für die Cards](docs/cards.md)** beschreibt Titel, Hintergrundf
 - Datumsvorebelegung mit dem aktuellen lokalen Tag, ohne die Änderung zu verhindern
 - Filter nach Fahrzeug und Kategorie
 - Sortierung nach allen Einzelspalten und Bearbeiten/Löschen über Stift- und Papierkorbsymbole
+- Mehrfachauswahl mit „alle markieren“ und bestätigtem Stapel-Löschen
+- Kopiersymbol, das einen Vorgang für einen neuen Eintrag in das Formular lädt
 - CSV-Download mit denselben Filtern
 - Deutsch und Englisch; die Übersetzungen sind für weitere Sprachen vorbereitet
 - Alle Fachfelder sind optional
@@ -66,13 +68,15 @@ type: custom:autodaten-vorgangecard
 type: custom:autodaten-statistik-card
 ```
 
-Die Karte **Fahrzeuge** dient der Verwaltung und Auswahl der Fahrzeuge. Die Karte **Vorgänge** enthält das Erfassungsformular, Filter, eine nach Spalten sortierbare Eintragsliste, Bearbeiten über das Stiftsymbol, Löschen über das Papierkorbsymbol und den CSV-Download. Die Karte **Statistiken** filtert nach Fahrzeug, Zeitraum von/bis, Kategorie und Archivstatus. Säulen- und Tortendiagramm zeigen Betragssummen nach Kategorie, das Liniendiagramm Betragssummen nach Datum; alle Werte werden in EUR angezeigt.
+Die Karte **Fahrzeuge** dient der Verwaltung und Auswahl der Fahrzeuge. Die Karte **Vorgänge** enthält das Erfassungsformular, Filter, eine nach Spalten sortierbare Eintragsliste, Bearbeiten über das Stiftsymbol, Kopieren in das Formular, Löschen einzelner oder markierter Vorgänge nach Bestätigung und den CSV-Download. Die Karte **Statistiken** filtert nach Fahrzeug, Zeitraum von/bis, Kategorie und Archivstatus. Säulen- und Tortendiagramm zeigen Betragssummen nach Kategorie, das Liniendiagramm Betragssummen nach Datum; alle Werte werden in EUR angezeigt.
 
 ## Daten und Löschverhalten
 
 - Fahrzeuge und Vorgänge bleiben in SQLite erhalten.
 - Es gibt keinen automatisierten Löschjob.
 - Einzelne Vorgänge können bearbeitet und nach Bestätigung gelöscht werden.
+- Mehrere markierte Vorgänge können nach einer Sicherheitsabfrage gemeinsam gelöscht werden.
+- Das Kopiersymbol lädt einen Vorgang unverändert in das Formular; erst Speichern erstellt einen neuen Datensatz.
 - Das Löschen eines Fahrzeugs ohne Vorgänge entfernt es nach Bestätigung.
 - Das Löschen eines Fahrzeugs mit Vorgängen archiviert es nach Bestätigung; die Vorgänge bleiben erhalten.
 - Die separate Aktion „Fahrzeug und Vorgänge löschen“ entfernt Fahrzeug und zugehörige Vorgänge nach ausdrücklicher Sicherheitsabfrage endgültig.

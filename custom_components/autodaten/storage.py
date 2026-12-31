@@ -496,6 +496,38 @@ class AutoDatenStore:
             connection.execute("DELETE FROM records WHERE id = ?", (record_id,))
             return {"id": record_id, "action": "deleted"}
 
+    def delete_records(
+        self, record_ids: list[Any] | tuple[Any, ...], confirm: bool = False
+    ) -> dict[str, Any]:
+        if confirm is not True:
+            raise ValueError("confirmation_required")
+        if not isinstance(record_ids, (list, tuple)) or not record_ids:
+            raise ValueError("record_ids_required")
+        normalized_ids: list[int] = []
+        for record_id in record_ids:
+            identifier = self._identifier(record_id, "record_id")
+            if identifier is None:
+                raise ValueError("record_id_required")
+            if identifier not in normalized_ids:
+                normalized_ids.append(identifier)
+        placeholders = ", ".join(["?"] * len(normalized_ids))
+        with self._connect() as connection:
+            rows = connection.execute(
+                f"SELECT id FROM records WHERE id IN ({placeholders})",
+                normalized_ids,
+            ).fetchall()
+            if len(rows) != len(normalized_ids):
+                raise LookupError("record_not_found")
+            connection.execute(
+                f"DELETE FROM records WHERE id IN ({placeholders})",
+                normalized_ids,
+            )
+            return {
+                "action": "deleted",
+                "record_count": len(normalized_ids),
+                "ids": normalized_ids,
+            }
+
     def export_csv(
         self, vehicle_id: Any = None, category: Any = None, include_archived: bool = False
     ) -> str:
