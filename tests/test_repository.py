@@ -17,7 +17,7 @@ class RepositoryStructureTest(unittest.TestCase):
         manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(hacs["name"], "Autodaten")
         self.assertEqual(manifest["domain"], "autodaten")
-        self.assertEqual(manifest["version"], "1.7.0")
+        self.assertEqual(manifest["version"], "1.8.0")
         self.assertTrue(manifest["codeowners"])
         self.assertTrue(
             {"frontend", "http", "websocket_api"}.issubset(manifest["dependencies"])
@@ -88,6 +88,20 @@ class RepositoryStructureTest(unittest.TestCase):
         self.assertIn("trashIcon", card)
         self.assertIn("autodaten/record_update", websocket)
         self.assertIn("autodaten/record_delete", websocket)
+
+    def test_record_bulk_and_copy_features(self) -> None:
+        card = (INTEGRATION / "www" / "autodaten-vorgangecard.js").read_text(encoding="utf-8")
+        storage = (INTEGRATION / "storage.py").read_text(encoding="utf-8")
+        websocket = (INTEGRATION / "websocket_api.py").read_text(encoding="utf-8")
+        self.assertIn("copyIcon", card)
+        self.assertIn('data-record-action="copy"', card)
+        self.assertIn("_copyRecord", card)
+        self.assertIn("data-record-select", card)
+        self.assertIn("autodaten-select-all", card)
+        self.assertIn("_deleteSelected", card)
+        self.assertIn("def delete_records", storage)
+        self.assertIn("autodaten/records_delete", websocket)
+        self.assertIn("record_ids", websocket)
 
     def test_liters_field_is_integrated(self) -> None:
         storage = (INTEGRATION / "storage.py").read_text(encoding="utf-8")

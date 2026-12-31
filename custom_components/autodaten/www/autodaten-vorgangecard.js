@@ -21,6 +21,7 @@ import {
 
 const pencilIcon = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 5l4 4"/></svg>`;
 const trashIcon = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg>`;
+const copyIcon = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
 
 const sortColumns = [
   { key: "date", label: "date" },
@@ -41,6 +42,10 @@ const recordStyles = `
   .autodaten-icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding: 4px; border: 0; border-radius: 4px; background: transparent; color: var(--primary-color, #03a9f4); cursor: pointer; }
   .autodaten-icon-button:hover { background: var(--secondary-background-color, #eee); }
   .autodaten-delete-record { color: var(--error-color, #b00020); }
+  .autodaten-bulk-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; }
+  .autodaten-select-cell { width: 36px; text-align: center !important; }
+  .autodaten-select-cell input { margin: 0; }
+  .autodaten-danger:disabled { opacity: .5; cursor: not-allowed; }
 `;
 
 class AutoDatenVorgangecard extends HTMLElement {
@@ -52,6 +57,7 @@ class AutoDatenVorgangecard extends HTMLElement {
     this._showArchived = false;
     this._sort = { key: "date", direction: "desc" };
     this._editingRecordId = null;
+    this._selectedRecordIds = new Set();
     this._status = { message: "", error: false };
     this._onUpdated = this._onUpdated.bind(this);
   }
@@ -101,6 +107,7 @@ class AutoDatenVorgangecard extends HTMLElement {
       this._vehicles = await loadVehicles(this._hass);
       this._ensureVisibleFilter();
       this._records = await loadRecords(this._hass, this._filters);
+      this._selectedRecordIds.clear();
       this._render();
     } catch (error) {
       this._render();
@@ -111,6 +118,7 @@ class AutoDatenVorgangecard extends HTMLElement {
   async _loadRecords() {
     try {
       this._records = await loadRecords(this._hass, this._filters);
+      this._selectedRecordIds.clear();
       this._renderRecords();
     } catch (error) {
       this._showStatus(errorMessage(this._hass, error), true);
@@ -282,16 +290,29 @@ class AutoDatenVorgangecard extends HTMLElement {
     this._renderRecords();
   }
 
+  _pruneSelection() {
+    const recordIds = new Set(this._records.map((record) => String(record.id)));
+    for (const id of [...this._selectedRecordIds]) {
+      if (!recordIds.has(id)) this._selectedRecordIds.delete(id);
+    }
+  }
+
   _renderRecords() {
     const container = this.querySelector("#autodaten-records");
     if (!container) return;
+    this._pruneSelection();
     const records = this._sortedRecords();
     if (records.length === 0) {
+      this._selectedRecordIds.clear();
       container.innerHTML = `<div class="autodaten-empty">${escapeHtml(t(this._hass, "no_records"))}</div>`;
       return;
     }
+    const selectedCount = records.filter((record) => this._selectedRecordIds.has(String(record.id))).length;
+    const allSelected = selectedCount === records.length;
+    const someSelected = selectedCount > 0 && !allSelected;
     const rows = records.map((record) => `
       <tr>
+        <td class="autodaten-select-cell"><input type="checkbox" data-record-select="${record.id}" ${this._selectedRecordIds.has(String(record.id)) ? "checked" : ""} aria-label="${escapeHtml(t(this._hass, "select_record"))}"></td>
         <td>${escapeHtml(displayValue(record.date))}<span class="autodaten-record-vehicle">${escapeHtml(record.vehicle_label)}</span></td>
         <td>${escapeHtml(displayValue(record.odometer))}</td>
         <td>${escapeHtml(categoryLabel(this._hass, record.category))}</td>
@@ -302,18 +323,25 @@ class AutoDatenVorgangecard extends HTMLElement {
         <td>${escapeHtml(formatCurrency(this._hass, record.liter_price))}</td>
         <td>${escapeHtml(displayValue(record.notes))}</td>
         <td class="autodaten-row-actions">
+          <button type="button" class="autodaten-icon-button autodaten-copy-record" data-record-action="copy" data-record-id="${record.id}" title="${escapeHtml(t(this._hass, "copy_record"))}" aria-label="${escapeHtml(t(this._hass, "copy_record"))}">${copyIcon}</button>
           <button type="button" class="autodaten-icon-button autodaten-edit-record" data-record-action="edit" data-record-id="${record.id}" title="${escapeHtml(t(this._hass, "edit"))}" aria-label="${escapeHtml(t(this._hass, "edit"))}">${pencilIcon}</button>
           <button type="button" class="autodaten-icon-button autodaten-delete-record" data-record-action="delete" data-record-id="${record.id}" title="${escapeHtml(t(this._hass, "delete"))}" aria-label="${escapeHtml(t(this._hass, "delete"))}">${trashIcon}</button>
         </td>
       </tr>`).join("");
     const headers = sortColumns.map((column) => this._sortHeader(column.key, t(this._hass, column.label))).join("");
     container.innerHTML = `
+      <div class="autodaten-bulk-actions">
+        <span>${escapeHtml(t(this._hass, "selected_records", { count: selectedCount }))}</span>
+        <button class="autodaten-danger" id="autodaten-delete-selected" type="button" ${selectedCount === 0 ? "disabled" : ""}>${escapeHtml(t(this._hass, "delete_selected"))}</button>
+      </div>
       <div class="autodaten-table-wrap">
         <table class="autodaten-table">
-          <thead><tr>${headers}<th>${escapeHtml(t(this._hass, "actions"))}</th></tr></thead>
+          <thead><tr><th class="autodaten-select-cell"><input id="autodaten-select-all" type="checkbox" ${allSelected ? "checked" : ""} aria-label="${escapeHtml(t(this._hass, "select_all"))}"></th>${headers}<th>${escapeHtml(t(this._hass, "actions"))}</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>`;
+    const selectAll = container.querySelector("#autodaten-select-all");
+    if (selectAll) selectAll.indeterminate = someSelected;
     this._bindRecordActions();
   }
 
@@ -321,12 +349,36 @@ class AutoDatenVorgangecard extends HTMLElement {
     this.querySelectorAll("[data-sort]").forEach((button) => {
       button.addEventListener("click", () => this._changeSort(button.dataset.sort));
     });
+    this.querySelector("#autodaten-select-all")?.addEventListener("change", (event) => {
+      for (const record of this._records) {
+        if (event.target.checked) {
+          this._selectedRecordIds.add(String(record.id));
+        } else {
+          this._selectedRecordIds.delete(String(record.id));
+        }
+      }
+      this._renderRecords();
+    });
+    this.querySelectorAll("[data-record-select]").forEach((checkbox) => {
+      checkbox.addEventListener("change", (event) => {
+        const id = event.target.dataset.recordSelect;
+        if (event.target.checked) {
+          this._selectedRecordIds.add(id);
+        } else {
+          this._selectedRecordIds.delete(id);
+        }
+        this._renderRecords();
+      });
+    });
+    this.querySelector("#autodaten-delete-selected")?.addEventListener("click", () => this._deleteSelected());
     this.querySelectorAll("[data-record-action]").forEach((button) => {
       button.addEventListener("click", () => {
         const record = this._records.find((item) => String(item.id) === button.dataset.recordId);
         if (!record) return;
         if (button.dataset.recordAction === "edit") {
           this._editRecord(record);
+        } else if (button.dataset.recordAction === "copy") {
+          this._copyRecord(record);
         } else {
           this._deleteRecord(record);
         }
@@ -334,8 +386,8 @@ class AutoDatenVorgangecard extends HTMLElement {
     });
   }
 
-  _editRecord(record) {
-    this._editingRecordId = record.id;
+  _editRecord(record, copy = false) {
+    this._editingRecordId = copy ? null : record.id;
     const form = this.querySelector("#autodaten-record-form");
     const values = {
       vehicle_id: record.vehicle_id,
@@ -353,10 +405,15 @@ class AutoDatenVorgangecard extends HTMLElement {
       if (element) element.value = value ?? "";
     }
     const submit = this.querySelector("#autodaten-record-submit");
-    if (submit) submit.textContent = t(this._hass, "save");
+    if (submit) submit.textContent = t(this._hass, copy ? "add_record" : "save");
     const cancel = this.querySelector("#autodaten-cancel-edit");
     if (cancel) cancel.hidden = false;
+    if (copy) this._showStatus(t(this._hass, "copied_to_form"));
     form.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  _copyRecord(record) {
+    this._editRecord(record, true);
   }
 
   _resetForm() {
@@ -431,6 +488,28 @@ class AutoDatenVorgangecard extends HTMLElement {
     }
   }
 
+  async _deleteSelected() {
+    const ids = this._records
+      .filter((record) => this._selectedRecordIds.has(String(record.id)))
+      .map((record) => record.id);
+    if (ids.length === 0) return;
+    if (!window.confirm(t(this._hass, "confirm_delete_records", { count: ids.length }))) return;
+    try {
+      const result = await this._hass.callWS({
+        type: "autodaten/records_delete",
+        record_ids: ids,
+        confirm: true,
+      });
+      if (ids.some((id) => String(id) === String(this._editingRecordId))) this._resetForm();
+      this._selectedRecordIds.clear();
+      this._showStatus(t(this._hass, "deleted_records", { count: result.record_count ?? ids.length }));
+      notifyUpdated(this);
+      await this._load();
+    } catch (error) {
+      this._showStatus(errorMessage(this._hass, error), true);
+    }
+  }
+
   async _export() {
     try {
       const result = await this._hass.callWS({
@@ -461,5 +540,5 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "autodaten-vorgangecard",
   name: "Autodaten: Vorgänge",
-  description: "Erfassung, Filter, Sortierung, Bearbeitung und CSV-Export der Vorgänge",
+  description: "Erfassung, Filter, Sortierung, Kopieren, Einzel- und Stapel-Löschen sowie CSV-Export",
 });

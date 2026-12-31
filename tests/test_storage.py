@@ -207,6 +207,36 @@ class AutoDatenStoreTest(unittest.TestCase):
         )
         self.assertEqual(self.store.list_records(include_archived=True), [])
 
+    def test_bulk_delete_records(self) -> None:
+        first = self.store.create_record({"description": "Erster"})
+        second = self.store.create_record({"description": "Zweiter"})
+        remaining = self.store.create_record({"description": "Verbleibend"})
+
+        with self.assertRaises(ValueError):
+            self.store.delete_records([first["id"], second["id"]], confirm=False)
+        with self.assertRaises(ValueError):
+            self.store.delete_records([], confirm=True)
+
+        result = self.store.delete_records(
+            [first["id"], second["id"], first["id"]], confirm=True
+        )
+        self.assertEqual(result["action"], "deleted")
+        self.assertEqual(result["record_count"], 2)
+        self.assertEqual(result["ids"], [first["id"], second["id"]])
+        self.assertEqual(
+            [record["id"] for record in self.store.list_records(include_archived=True)],
+            [remaining["id"]],
+        )
+
+    def test_bulk_delete_is_atomic(self) -> None:
+        existing = self.store.create_record({"description": "Erhalten"})
+        with self.assertRaises(LookupError):
+            self.store.delete_records([existing["id"], 9999], confirm=True)
+        self.assertEqual(
+            [record["id"] for record in self.store.list_records(include_archived=True)],
+            [existing["id"]],
+        )
+
     def test_record_update_and_delete(self) -> None:
         vehicle = self.store.create_vehicle({"license_plate": "TEST-123"})
         record = self.store.create_record(
